@@ -5,6 +5,8 @@ import { CreateCarDto } from '@/cars/dtos/create-car.dto';
 import { AwsS3Service } from '@/common/aws-s3.service';
 import { SalesRequestType } from '@/common/enums/request.enum';
 import { Transmission } from '@/common/enums/transmission.enum';
+import { MAX_IMAGE_SIZE } from '@/common/constants/file.constants';
+import { assertPublicHttpsUrl } from '@/common/utils/url.utils';
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import * as Papa from 'papaparse';
 import { ImportBrandDto } from './dtos/import-brands.dto';
@@ -349,14 +351,22 @@ export class ImportsService {
   ): Promise<string> {
     try {
       // Download image from URL
-      const response = await fetch(imageUrl);
+      await assertPublicHttpsUrl(imageUrl);
+      // A redirect could lead to a host the check above never saw
+      const response = await fetch(imageUrl, { redirect: 'error' });
       if (!response.ok) {
         throw new Error(`Failed to download image: ${response.statusText}`);
       }
 
       // Get image buffer and content type
+      const contentType = response.headers.get('content-type') || '';
+      if (!contentType.startsWith('image/')) {
+        throw new Error(`Not an image: ${contentType || 'unknown type'}`);
+      }
       const buffer = Buffer.from(await response.arrayBuffer());
-      const contentType = response.headers.get('content-type') || 'image/jpeg';
+      if (buffer.length > MAX_IMAGE_SIZE) {
+        throw new Error('Image is larger than 5MB');
+      }
 
       // Extract file extension from content type or URL
       let extension = 'jpg';

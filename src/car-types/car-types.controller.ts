@@ -3,6 +3,7 @@ import { CarTypesService } from '@/car-types/car-types.service';
 import { CreateCarTypeDto } from '@/car-types/dtos/create-car-type.dto';
 import { UpdateCarTypeDto } from '@/car-types/dtos/update-car-type.dto';
 import { CarType } from '@/car-types/entities/car-type.entity';
+import { IMAGE_UPLOAD_LIMITS } from '@/common/constants/file.constants';
 import {
   ImageFileValidationPipe,
   OptionalImageFileValidationPipe,
@@ -37,7 +38,7 @@ export class CarTypesController {
   }
 
   @Post()
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', { limits: IMAGE_UPLOAD_LIMITS }))
   create(
     @Body() createCarTypeDto: CreateCarTypeDto,
     @UploadedFile(ImageFileValidationPipe) file: Express.Multer.File,
@@ -46,7 +47,7 @@ export class CarTypesController {
   }
 
   @Put(':id')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', { limits: IMAGE_UPLOAD_LIMITS }))
   update(
     @Param('id') id: string,
     @Body() updateCarTypeDto: UpdateCarTypeDto,

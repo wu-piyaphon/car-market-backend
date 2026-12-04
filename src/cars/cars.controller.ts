@@ -1,4 +1,8 @@
 import { JwtAuthGuard } from '@/auth/jwt-auth.guard';
+import {
+  IMAGE_UPLOAD_LIMITS,
+  MAX_CAR_IMAGES,
+} from '@/common/constants/file.constants';
 import { CarsService } from '@/cars/cars.service';
 import { CarListQueryDto } from '@/cars/dtos/car-list-query.dto';
 import { CreateCarDto } from '@/cars/dtos/create-car.dto';
@@ -28,7 +32,9 @@ export class CarsController {
 
   @Post()
   @UseGuards(JwtAuthGuard)
-  @UseInterceptors(FilesInterceptor('files'))
+  @UseInterceptors(
+    FilesInterceptor('files', MAX_CAR_IMAGES, { limits: IMAGE_UPLOAD_LIMITS }),
+  )
   create(
     @Body() createCarDto: CreateCarDto,
     @UploadedFiles(ImageFileValidationPipe)
@@ -62,7 +68,9 @@ export class CarsController {
 
   @Put(':id')
   @UseGuards(JwtAuthGuard)
-  @UseInterceptors(FilesInterceptor('files'))
+  @UseInterceptors(
+    FilesInterceptor('files', MAX_CAR_IMAGES, { limits: IMAGE_UPLOAD_LIMITS }),
+  )
   update(
     @Param('id') id: string,
     @Body() updateCarDto: UpdateCarDto,

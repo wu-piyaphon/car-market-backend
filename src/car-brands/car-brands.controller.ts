@@ -3,6 +3,7 @@ import { CarBrandsService } from '@/car-brands/car-brands.service';
 import { CreateCarBrandDto } from '@/car-brands/dtos/create-car-brand.dto';
 import { UpdateCarBrandDto } from '@/car-brands/dtos/update-car-brand.dto';
 import { CarBrand } from '@/car-brands/entities/car-brand.entity';
+import { IMAGE_UPLOAD_LIMITS } from '@/common/constants/file.constants';
 import {
   ImageFileValidationPipe,
   OptionalImageFileValidationPipe,
@@ -38,7 +39,7 @@ export class CarBrandsController {
 
   @Post()
   @UseGuards(JwtAuthGuard)
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', { limits: IMAGE_UPLOAD_LIMITS }))
   create(
     @Body() createCarBrandDto: CreateCarBrandDto,
     @UploadedFile(ImageFileValidationPipe) file: Express.Multer.File,
@@ -48,7 +49,7 @@ export class CarBrandsController {
 
   @Put(':id')
   @UseGuards(JwtAuthGuard)
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', { limits: IMAGE_UPLOAD_LIMITS }))
   update(
     @Param('id') id: string,
     @Body() updateCarBrandDto: UpdateCarBrandDto,

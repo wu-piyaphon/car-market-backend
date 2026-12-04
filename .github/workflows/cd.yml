@@ -8,6 +8,8 @@ on:
 
 jobs:
   deploy:
+    # workflow_run fires for failed CI runs too
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: self-hosted
     environment: production
     
@@ -33,9 +35,6 @@ jobs:
       - name: Pull latest Docker image
         run: sudo docker pull ${{ env.IMAGE_NAME }}
 
-      - name: Stop existing container
-        run: sudo docker rm -f ${{ env.CONTAINER_NAME }} || true
-
       - name: Run database migrations
         run: |
           sudo docker run --rm \
@@ -49,6 +48,10 @@ jobs:
             -e NODE_ENV="production" \
             ${{ env.IMAGE_NAME }} \
             yarn migration:run:prod
+
+      # Stopped only after migrations succeed, so a failed migration leaves the old version serving
+      - name: Stop existing container
+        run: sudo docker rm -f ${{ env.CONTAINER_NAME }} || true
 
       - name: Start application container
         run: |

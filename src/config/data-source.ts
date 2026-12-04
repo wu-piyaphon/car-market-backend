@@ -1,13 +1,10 @@
 import { registerAs } from '@nestjs/config';
 import { TypeOrmModuleOptions } from '@nestjs/typeorm';
 import { config } from 'dotenv';
-import * as fs from 'fs';
 import { register } from 'tsconfig-paths';
 import { DataSource } from 'typeorm';
 import * as path from 'path';
-
-// SSL certificate path
-const RDS_CA_PATH = path.join(__dirname, '..', 'certs', 'rds-ca-bundle.pem');
+import { getDatabaseSslOptions } from './ssl';
 
 // Register TypeScript path mappings (needed for @/ imports in entities)
 try {
@@ -35,15 +32,7 @@ if (process.env.NODE_ENV !== 'production') {
 const databaseConfig = {
   type: 'postgres' as const,
   url: process.env.DATABASE_URL,
-  ssl:
-    process.env.SSL === 'true'
-      ? {
-          rejectUnauthorized: false,
-          ca: fs.existsSync(RDS_CA_PATH)
-            ? fs.readFileSync(RDS_CA_PATH).toString()
-            : undefined,
-        }
-      : false,
+  ssl: getDatabaseSslOptions(),
   entities: [path.join(__dirname, '..', '**', '*.entity{.ts,.js}')],
   migrations: [path.join(__dirname, '..', '..', 'migrations', '*{.ts,.js}')],
   migrationsTableName: 'migrations',

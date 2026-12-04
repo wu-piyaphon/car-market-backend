@@ -1,7 +1,11 @@
 import { JwtAuthGuard } from '@/auth/jwt-auth.guard';
 import { User } from '@/common/decorators/user.decorator';
 import { UserPayload } from '@/common/interfaces/user-payload.interface';
-import { ImageFileValidationPipe } from '@/common/pipes/file-validation.presets';
+import {
+  IMAGE_UPLOAD_LIMITS,
+  MAX_ESTIMATE_REQUEST_IMAGES,
+} from '@/common/constants/file.constants';
+import { PublicImageFileValidationPipe } from '@/common/pipes/file-validation.presets';
 import { CreateEstimateRequestDto } from '@/estimate-requests/dtos/create-estimate-request.dto';
 import { EstimateRequestListQueryDto } from '@/estimate-requests/dtos/estimate-request-list-query.dto';
 import { UpdateEstimateRequestDto } from '@/estimate-requests/dtos/update-estimate-request.dto';
@@ -29,10 +33,15 @@ export class EstimateRequestsController {
   ) {}
 
   @Post()
-  @UseInterceptors(FilesInterceptor('files'))
+  @UseInterceptors(
+    FilesInterceptor('files', MAX_ESTIMATE_REQUEST_IMAGES, {
+      limits: IMAGE_UPLOAD_LIMITS,
+    }),
+  )
   create(
     @Body() createEstimateRequestDto: CreateEstimateRequestDto,
-    @UploadedFiles(ImageFileValidationPipe) files: Express.Multer.File[],
+    @UploadedFiles(PublicImageFileValidationPipe)
+    files: Express.Multer.File[],
   ) {
     return this.estimateRequestsService.create(createEstimateRequestDto, files);
   }

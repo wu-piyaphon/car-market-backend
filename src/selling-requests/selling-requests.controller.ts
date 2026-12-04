@@ -1,4 +1,6 @@
 import { JwtAuthGuard } from '@/auth/jwt-auth.guard';
+import { PUBLIC_FORM_THROTTLE } from '@/common/constants/throttle.constants';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { User } from '@/common/decorators/user.decorator';
 import { UserPayload } from '@/common/interfaces/user-payload.interface';
 import { CreateSellingRequestDto } from '@/selling-requests/dtos/create-selling-request.dto';
@@ -40,6 +42,8 @@ export class SellingRequestsController {
   }
 
   @Post()
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: PUBLIC_FORM_THROTTLE })
   async create(@Body() createSellingRequestDto: CreateSellingRequestDto) {
     return this.sellingRequestsService.create(createSellingRequestDto);
   }

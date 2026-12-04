@@ -45,12 +45,12 @@ export class CarBrandsService {
       throw new BadRequestException('Car brand already exists');
     }
 
-    const image = await this.awsS3Service.uploadFile(file, 'car-brands');
-
     if (existingBrand && existingBrand.deletedAt) {
       await this.restore(existingBrand.id);
       return await this.update(existingBrand.id, createCarBrandDto, file);
     }
+
+    const image = await this.awsS3Service.uploadFile(file, 'car-brands');
 
     const brand = this.carBrandRepository.create({
       ...createCarBrandDto,

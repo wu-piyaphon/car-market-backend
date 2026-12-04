@@ -47,6 +47,7 @@ describe('CarsService', () => {
   };
 
   const mockQueryBuilder = {
+    withDeleted: jest.fn().mockReturnThis(),
     leftJoinAndSelect: jest.fn().mockReturnThis(),
     skip: jest.fn().mockReturnThis(),
     take: jest.fn().mockReturnThis(),
@@ -176,7 +177,10 @@ describe('CarsService', () => {
 
       const result = await service.create(createDto, files, userId);
 
-      expect(awsS3Service.uploadFile).toHaveBeenCalledWith(files[0], 'cars');
+      expect(awsS3Service.uploadFile).toHaveBeenCalledWith(
+        files[0],
+        'cars/brand-uuid',
+      );
       expect(carBrandsService.findOne).toHaveBeenCalledWith(createDto.brandId);
       expect(mockGenerateCarSlug).toHaveBeenCalledWith(
         mockBrand.name,
@@ -315,7 +319,9 @@ describe('CarsService', () => {
 
       mockQueryBuilder.getManyAndCount.mockResolvedValue([mockCars, 1]);
 
-      const result = await service.findAllPaginated(query);
+      const result = await service.findAllPaginated(query, {
+        audience: 'admin',
+      });
 
       expect(repository.createQueryBuilder).toHaveBeenCalledWith('car');
       expect(mockQueryBuilder.leftJoinAndSelect).toHaveBeenCalledWith(
@@ -333,11 +339,11 @@ describe('CarsService', () => {
       expect(mockQueryBuilder.skip).toHaveBeenCalledWith(0);
       expect(mockQueryBuilder.take).toHaveBeenCalledWith(10);
       expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
-        'brand.name = :brand',
+        'brand.id = :brand',
         { brand: 'HONDA' },
       );
       expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
-        'type.name = :type',
+        'type.id = :type',
         { type: 'SEDAN' },
       );
       expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
@@ -379,7 +385,9 @@ describe('CarsService', () => {
       const mockCars: Car[] = [];
       mockQueryBuilder.getManyAndCount.mockResolvedValue([mockCars, 0]);
 
-      const result = await service.findAllPaginated(query);
+      const result = await service.findAllPaginated(query, {
+        audience: 'admin',
+      });
 
       expect(repository.createQueryBuilder).toHaveBeenCalledWith('car');
       expect(mockQueryBuilder.skip).toHaveBeenCalledWith(5); // (page - 1) * pageSize
@@ -404,10 +412,12 @@ describe('CarsService', () => {
       const mockCars: Car[] = [];
       mockQueryBuilder.getManyAndCount.mockResolvedValue([mockCars, 0]);
 
-      await service.findAllPaginated(query);
+      await service.findAllPaginated(query, {
+        audience: 'admin',
+      });
 
       expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
-        '(LOWER(car.model) ILIKE :keyword OR LOWER(car.sub_model) ILIKE :keyword)',
+        expect.stringContaining('car.model ILIKE :keyword'),
         { keyword: '%civic%' },
       );
     });
@@ -449,6 +459,7 @@ describe('CarsService', () => {
       expect(repository.findOne).toHaveBeenCalledWith({
         where: { id: carId },
         relations: ['brand', 'type', 'category', 'createdBy', 'updatedBy'],
+        withDeleted: true,
       });
       expect(result).toEqual(mockCar);
     });
@@ -464,6 +475,7 @@ describe('CarsService', () => {
       expect(repository.findOne).toHaveBeenCalledWith({
         where: { id: carId },
         relations: ['brand', 'type', 'category', 'createdBy', 'updatedBy'],
+        withDeleted: true,
       });
     });
   });
@@ -504,9 +516,13 @@ describe('CarsService', () => {
       expect(repository.findOne).toHaveBeenCalledWith({
         where: { slug, isActive: true },
         relations: ['brand', 'type', 'category'],
+        withDeleted: true,
       });
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { originalLicensePlate, currentLicensePlate, ...publicCar } =
+        mockCar;
       expect(result).toEqual({
-        ...mockCar,
+        ...publicCar,
         transmission: TRANSMISSION_TRANSLATIONS[mockCar.transmission],
       });
     });
@@ -522,6 +538,7 @@ describe('CarsService', () => {
       expect(repository.findOne).toHaveBeenCalledWith({
         where: { slug, isActive: true },
         relations: ['brand', 'type', 'category'],
+        withDeleted: true,
       });
     });
   });
@@ -608,14 +625,17 @@ describe('CarsService', () => {
       expect(repository.findOne).toHaveBeenCalledWith({
         where: { id: carId },
         relations: ['brand', 'type', 'category', 'createdBy', 'updatedBy'],
+        withDeleted: true,
       });
       expect(awsS3Service.deleteFile).toHaveBeenCalledWith(oldImages);
-      expect(awsS3Service.uploadFile).toHaveBeenCalledWith(files[0], 'cars');
+      expect(awsS3Service.uploadFile).toHaveBeenCalledWith(
+        files[0],
+        'cars/brand-uuid',
+      );
       expect(repository.merge).toHaveBeenCalledWith(existingCar, {
         ...updateDto,
         brand: { id: updateDto.brandId },
         type: { id: updateDto.typeId },
-        category: { id: updateDto.categoryId },
         images: newImages,
       });
       expect(repository.save).toHaveBeenCalledWith({
@@ -640,6 +660,7 @@ describe('CarsService', () => {
       expect(repository.findOne).toHaveBeenCalledWith({
         where: { id: carId },
         relations: ['brand', 'type', 'category', 'createdBy', 'updatedBy'],
+        withDeleted: true,
       });
       expect(awsS3Service.deleteFile).not.toHaveBeenCalled();
       expect(repository.merge).not.toHaveBeenCalled();
@@ -692,6 +713,7 @@ describe('CarsService', () => {
       expect(repository.findOne).toHaveBeenCalledWith({
         where: { id: carId },
         relations: ['brand', 'type', 'category', 'createdBy', 'updatedBy'],
+        withDeleted: true,
       });
       expect(repository.save).toHaveBeenCalledWith({
         ...existingCar,
@@ -747,6 +769,7 @@ describe('CarsService', () => {
       expect(repository.findOne).toHaveBeenCalledWith({
         where: { id: carId },
         relations: ['brand', 'type', 'category', 'createdBy', 'updatedBy'],
+        withDeleted: true,
       });
       expect(repository.save).toHaveBeenCalledWith({
         ...existingCar,

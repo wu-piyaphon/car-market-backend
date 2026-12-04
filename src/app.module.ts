@@ -9,6 +9,7 @@ import { SellingRequestsModule } from '@/selling-requests/selling-requests.modul
 import { UsersModule } from '@/users/users.module';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppConfig } from './config';
 import { DatabaseConfig } from './config/data-source';
@@ -27,6 +28,8 @@ import { ImportsModule } from './imports/imports.module';
         configService.get('database'),
       inject: [ConfigService],
     }),
+    // Only routes that add ThrottlerGuard are limited; each sets its own limit
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
     UsersModule,
     AuthModule,
     CarsModule,

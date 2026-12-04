@@ -50,7 +50,9 @@ export class SellingRequest {
   @UpdateDateColumn({ name: 'updated_at' })
   updatedAt: Date;
 
-  @ManyToOne(() => User, (user) => user.updatedCars, { nullable: true })
+  @ManyToOne(() => User, (user) => user.updatedSellingRequests, {
+    nullable: true,
+  })
   @JoinColumn({ name: 'updated_by' })
   updatedBy: User;
 }

@@ -31,6 +31,10 @@ export class User {
   @Column({ type: 'enum', enum: Role })
   role: Role;
 
+  // Raised on sign-out; refresh tokens issued under an older value stop working
+  @Column({ default: 0 })
+  tokenVersion: number;
+
   @OneToMany(() => Car, (car) => car.createdBy)
   createdCars: Car[];
 
@@ -40,6 +44,9 @@ export class User {
   @OneToMany(() => SellingRequest, (sellingRequest) => sellingRequest.updatedBy)
   updatedSellingRequests: SellingRequest[];
 
-  @OneToMany(() => SellingRequest, (sellingRequest) => sellingRequest.updatedBy)
+  @OneToMany(
+    () => EstimateRequest,
+    (estimateRequest) => estimateRequest.updatedBy,
+  )
   updatedEstimateRequests: EstimateRequest[];
 }

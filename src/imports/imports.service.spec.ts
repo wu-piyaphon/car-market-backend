@@ -1,18 +1,22 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { CarBrandsService } from '@/car-brands/car-brands.service';
+import { CarTypesService } from '@/car-types/car-types.service';
+import { CarsService } from '@/cars/cars.service';
+import { AwsS3Service } from '@/common/aws-s3.service';
 import { ImportsService } from './imports.service';
 
 describe('ImportsService', () => {
-  let service: ImportsService;
-
-  beforeEach(async () => {
+  it('should be defined', async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [ImportsService],
+      providers: [
+        ImportsService,
+        { provide: CarsService, useValue: {} },
+        { provide: CarBrandsService, useValue: {} },
+        { provide: CarTypesService, useValue: {} },
+        { provide: AwsS3Service, useValue: {} },
+      ],
     }).compile();
 
-    service = module.get<ImportsService>(ImportsService);
-  });
-
-  it('should be defined', () => {
-    expect(service).toBeDefined();
+    expect(module.get(ImportsService)).toBeDefined();
   });
 });

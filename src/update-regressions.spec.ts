@@ -138,7 +138,10 @@ describe('CarsService', () => {
   it('filters the list by isActive=false', async () => {
     const { service, queryBuilder } = setup();
 
-    await service.findAllPaginated({ page: 1, pageSize: 10, isActive: false });
+    await service.findAllPaginated(
+      { page: 1, pageSize: 10, isActive: false },
+      { audience: 'admin' },
+    );
 
     expect(queryBuilder.andWhere).toHaveBeenCalledWith(
       'car.is_active = :isActive',

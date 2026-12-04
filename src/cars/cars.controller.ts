@@ -1,4 +1,5 @@
 import { JwtAuthGuard } from '@/auth/jwt-auth.guard';
+import { OptionalJwtAuthGuard } from '@/auth/optional-jwt-auth.guard';
 import {
   IMAGE_UPLOAD_LIMITS,
   MAX_CAR_IMAGES,
@@ -46,10 +47,14 @@ export class CarsController {
   }
 
   @Get()
+  @UseGuards(OptionalJwtAuthGuard)
   findAll(
     @Query(new ValidationPipe({ transform: true })) query: CarListQueryDto,
+    @User() user?: UserPayload,
   ) {
-    return this.carsService.findAllPaginated(query);
+    return this.carsService.findAllPaginated(query, {
+      audience: user ? 'admin' : 'public',
+    });
   }
 
   @Get(':id')

@@ -21,6 +21,10 @@ export class UsersService {
     return await this.usersRepository.save(newUser);
   }
 
+  async incrementTokenVersion(id: string): Promise<void> {
+    await this.usersRepository.increment({ id }, 'tokenVersion', 1);
+  }
+
   async findById(id: string): Promise<User | null> {
     return await this.usersRepository.findOne({ where: { id } });
   }

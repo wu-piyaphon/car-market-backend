@@ -6,8 +6,23 @@ on:
 
 jobs:
 
+  test:
+
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: yarn
+    - run: yarn install --frozen-lockfile
+    - run: yarn test
+
   build:
 
+    # A failing test stops the image from being built, so CD has nothing new to deploy
+    needs: test
     runs-on: ubuntu-latest
 
     steps:
@@ -22,4 +37,3 @@ jobs:
       run: docker build -f Dockerfile.prod -t wupiyaphon/car-market-backend:latest .
     - name: Push to Dockerhub
       run: docker push wupiyaphon/car-market-backend:latest
-      

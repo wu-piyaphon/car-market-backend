@@ -31,7 +31,6 @@ describe('EstimateRequestsService', () => {
   };
 
   const mockCarBrandsService = {
-    findByName: jest.fn(),
     findOne: jest.fn(),
   };
 
@@ -130,7 +129,7 @@ describe('EstimateRequestsService', () => {
         updatedBy: null,
       };
 
-      mockCarBrandsService.findByName.mockResolvedValue({
+      mockCarBrandsService.findOne.mockResolvedValue({
         id: createDto.brand,
       } as any);
       mockAwsS3Service.uploadFile.mockResolvedValue(uploadedImageUrls[0]);
@@ -370,7 +369,6 @@ describe('EstimateRequestsService', () => {
       };
 
       mockRepository.findOne.mockResolvedValue(existingEstimateRequest);
-      mockCarBrandsService.findByName.mockResolvedValue(undefined);
       mockRepository.save.mockResolvedValue(updatedEstimateRequest);
 
       const result = await service.update(id, updateDto, userId);
@@ -379,11 +377,11 @@ describe('EstimateRequestsService', () => {
         where: { id },
         withDeleted: true,
       });
-      expect(mockCarBrandsService.findByName).toHaveBeenCalledWith(undefined);
-      expect(repository.merge).toHaveBeenCalledWith(existingEstimateRequest, {
-        ...updateDto,
-        brand: undefined,
-      });
+      expect(mockCarBrandsService.findOne).not.toHaveBeenCalled();
+      expect(repository.merge).toHaveBeenCalledWith(
+        existingEstimateRequest,
+        updateDto,
+      );
       expect(repository.save).toHaveBeenCalledWith({
         ...existingEstimateRequest,
         updatedBy: { id: userId },

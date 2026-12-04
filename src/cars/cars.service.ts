@@ -17,6 +17,19 @@ import { Repository } from 'typeorm';
 
 const CAR_IMAGE_DESTINATION = (brand: string) => `cars/${brand}`;
 
+// The public site sees active cars only, and never a license plate
+type CarAudience = 'admin' | 'public';
+
+const withoutLicensePlates = <
+  T extends { originalLicensePlate?: unknown; currentLicensePlate?: unknown },
+>(
+  car: T,
+) => {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { originalLicensePlate, currentLicensePlate, ...rest } = car;
+  return rest;
+};
+
 // ----------------------------------------------------------------------
 
 @Injectable()
@@ -63,7 +76,11 @@ export class CarsService {
     return this.carsRepository.save(createdCar);
   }
 
-  async findAllPaginated(query: CarListQueryDto) {
+  async findAllPaginated(
+    query: CarListQueryDto,
+    { audience }: { audience: CarAudience } = { audience: 'public' },
+  ) {
+    const isPublic = audience === 'public';
     const {
       page = 1,
       pageSize = 10,
@@ -82,9 +99,9 @@ export class CarsService {
       minPrice,
       maxPrice,
       salesType,
-      isActive,
       keyword,
     } = query;
+    const isActive = isPublic ? true : query.isActive;
 
     const qb = this.carsRepository
       .createQueryBuilder('car')
@@ -140,11 +157,15 @@ export class CarsService {
 
     // Keyword filter
     if (keyword) {
+      // Matching on a plate would let the public site confirm one by search
+      const plateMatch = isPublic
+        ? ''
+        : `OR car.original_license_plate ILIKE :keyword
+        OR car.current_license_plate ILIKE :keyword`;
       qb.andWhere(
         `(car.model ILIKE :keyword
         OR car.sub_model ILIKE :keyword
-        OR car.original_license_plate ILIKE :keyword
-        OR car.current_license_plate ILIKE :keyword
+        ${plateMatch}
         OR brand.name ILIKE :keyword
         OR CONCAT(brand.name, ' ', car.model) ILIKE :keyword
         OR CONCAT(brand.name, ' ', car.model, ' ', car.sub_model) ILIKE :keyword)`,
@@ -155,7 +176,10 @@ export class CarsService {
     const [cars, total] = await qb.getManyAndCount();
 
     return new PaginationResponseDto({
-      items: cars.map((car) => new CarListResponseDto(car)),
+      items: cars.map((car) => {
+        const item = new CarListResponseDto(car);
+        return isPublic ? withoutLicensePlates(item) : item;
+      }),
       total,
       page,
       pageSize,
@@ -188,7 +212,7 @@ export class CarsService {
     }
 
     const translatedCarData = {
-      ...car,
+      ...withoutLicensePlates(car),
       transmission:
         TRANSMISSION_TRANSLATIONS[car.transmission] || car.transmission,
     };

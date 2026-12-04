@@ -100,14 +100,13 @@ export class EstimateRequestsService {
     userId: string,
   ): Promise<EstimateRequest> {
     const estimateRequestToUpdate = await this.findOneById(id);
-    const foundBrand = await this.carBrandsService.findOne(
-      updateEstimateRequestDto.brand,
-    );
+    const { brand: brandId, ...fields } = updateEstimateRequestDto;
 
-    this.estimateRequestsRepository.merge(estimateRequestToUpdate, {
-      ...updateEstimateRequestDto,
-      brand: foundBrand,
-    });
+    this.estimateRequestsRepository.merge(estimateRequestToUpdate, fields);
+    if (brandId) {
+      estimateRequestToUpdate.brand =
+        await this.carBrandsService.findOne(brandId);
+    }
 
     return this.estimateRequestsRepository.save({
       ...estimateRequestToUpdate,

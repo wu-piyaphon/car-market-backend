@@ -127,11 +127,11 @@ export class CarBrandsService {
     }
 
     if (existingBrand && existingBrand.deletedAt) {
-      await this.restore(existingBrand.id);
-      // Update the existing brand with new data
-      existingBrand.name = name;
-      existingBrand.image = imageUrl;
-      return await this.carBrandRepository.save(existingBrand);
+      // Saving the stale copy would write its deletion date back
+      const restoredBrand = await this.restore(existingBrand.id);
+      restoredBrand.name = name;
+      restoredBrand.image = imageUrl;
+      return await this.carBrandRepository.save(restoredBrand);
     }
 
     const brand = this.carBrandRepository.create({

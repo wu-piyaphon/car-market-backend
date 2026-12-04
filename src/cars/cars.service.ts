@@ -1,3 +1,4 @@
+import { CarCategory } from '@/car-categories/entities/car-category.entity';
 import { CarBrandsService } from '@/car-brands/car-brands.service';
 import { CarListQueryDto } from '@/cars/dtos/car-list-query.dto';
 import { CarListResponseDto } from '@/cars/dtos/car-list-response.dto';
@@ -53,9 +54,7 @@ export class CarsService {
       type: {
         id: car.typeId,
       },
-      category: {
-        id: car.categoryId,
-      },
+      category: car.categoryId ? { id: car.categoryId } : null,
       createdBy: {
         id: userId,
       },
@@ -222,11 +221,13 @@ export class CarsService {
       type: {
         id: updateCarDto.typeId,
       },
-      category: {
-        id: updateCarDto.categoryId,
-      },
       images,
     });
+    if (updateCarDto.categoryId !== undefined) {
+      updatedCar.category = updateCarDto.categoryId
+        ? ({ id: updateCarDto.categoryId } as CarCategory)
+        : null;
+    }
 
     const savedCar = await this.carsRepository.save({
       ...updatedCar,

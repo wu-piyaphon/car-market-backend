@@ -140,7 +140,7 @@ Config ของ nginx, certbot และ Security Group ไม่อยู่�
 | R2 Class B (อ่าน) | ฟรี 10 ล้านครั้ง/เดือน แล้ว $0.36/ล้านครั้ง | เดียวกัน |
 | R2 egress และการลบไฟล์ | ฟรี | เดียวกัน |
 | Cloudflare DNS และ Tunnel | ฟรี | บล็อก Cloudflare และเว็บอื่น ยังไม่ได้เปิดหน้า pricing ทางการ |
-| Cloudflare Workers Paid สำหรับเว็บทั้งสอง | $5.00/เดือน | จากความจำ ยังไม่ได้เช็กหน้า pricing |
+| Cloudflare Workers Paid สำหรับเว็บทั้งสอง | ขั้นต่ำ $5.00/เดือนต่อบัญชี รวม 10 ล้าน request และ CPU 30 ล้าน ms เกินจากนั้น $0.30/ล้าน request และ $0.02/ล้าน ms | developers.cloudflare.com/workers/platform/pricing |
 
 รวมค่าใช้จ่ายประจำ: **$26.00/เดือน** ถ้ารูปไม่เกิน 10 GB และเกินจากนั้น GB ละ $0.015 R2 ปัดขึ้นเป็นหน่วยเต็มเสมอ เช่น 10.1 GB คิดเป็น 11 GB
 

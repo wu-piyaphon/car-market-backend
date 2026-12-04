@@ -218,7 +218,7 @@ describe('CarsService', () => {
         slug: generatedSlug,
         brand: { id: createDto.brandId },
         type: { id: createDto.typeId },
-        category: { id: createDto.categoryId },
+        category: null,
         createdBy: { id: userId },
       };
 

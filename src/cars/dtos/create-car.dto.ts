@@ -14,6 +14,9 @@ import {
   IsUppercase,
 } from 'class-validator';
 
+// A multipart form sends a cleared field as an empty string
+const emptyToNull = (value: unknown) => (value === '' ? null : value);
+
 export class CreateCarDto {
   @IsString()
   @IsNotEmpty()
@@ -29,8 +32,9 @@ export class CreateCarDto {
 
   @IsString()
   @IsOptional()
+  @Transform(({ value }) => emptyToNull(value))
   @ApiProperty({ description: 'Car category id' })
-  categoryId: string | null;
+  categoryId?: string | null;
 
   @IsString()
   @IsNotEmpty()
@@ -71,9 +75,11 @@ export class CreateCarDto {
 
   @IsInt()
   @IsOptional()
-  @Transform(({ value }) => toInteger(value))
+  @Transform(({ value }) =>
+    value === '' || value === null ? null : toInteger(value),
+  )
   @ApiProperty({ description: 'Car mileage' })
-  mileage: number;
+  mileage?: number | null;
 
   @IsNumber()
   @IsNotEmpty()
@@ -83,8 +89,9 @@ export class CreateCarDto {
 
   @IsString()
   @IsOptional()
+  @Transform(({ value }) => emptyToNull(value))
   @ApiProperty({ description: 'Car original license plate' })
-  originalLicensePlate: string;
+  originalLicensePlate?: string | null;
 
   @IsString()
   @IsNotEmpty()

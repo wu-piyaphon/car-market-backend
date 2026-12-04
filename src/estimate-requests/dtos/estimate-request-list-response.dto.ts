@@ -19,7 +19,7 @@ export class EstimateRequestListResponseDto {
 
   constructor(estimateRequest: EstimateRequest) {
     this.id = estimateRequest.id;
-    this.brand = estimateRequest.brand.name;
+    this.brand = estimateRequest.brand?.name ?? '';
     this.model = estimateRequest.model;
     this.modelYear = estimateRequest.modelYear;
     this.firstName = estimateRequest.firstName;

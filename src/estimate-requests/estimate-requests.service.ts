@@ -47,6 +47,8 @@ export class EstimateRequestsService {
 
     const qb = this.estimateRequestsRepository
       .createQueryBuilder('request')
+      // Requests keep pointing at brands that were soft-deleted later
+      .withDeleted()
       .leftJoinAndSelect('request.brand', 'brand')
       .skip((page - 1) * pageSize)
       .take(pageSize);
@@ -87,6 +89,7 @@ export class EstimateRequestsService {
   async findOneById(id: string): Promise<EstimateRequest> {
     const estimateRequest = await this.estimateRequestsRepository.findOne({
       where: { id },
+      withDeleted: true,
     });
     if (!estimateRequest) {
       throw new NotFoundException('Estimate request not found');

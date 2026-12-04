@@ -1,4 +1,4 @@
-import { extractS3KeyFromUrl } from '@/common/utils/s3.utils';
+import { buildS3Key, extractS3KeyFromUrl } from '@/common/utils/s3.utils';
 import {
   DeleteObjectsCommand,
   PutObjectCommand,
@@ -24,11 +24,7 @@ export class AwsS3Service {
   }
 
   async uploadFile(file: Express.Multer.File, dir: string): Promise<string> {
-    const timestamp = Date.now();
-    const extension = file.originalname.split('.').pop();
-    const nameWithoutExt = file.originalname.replace(/\.[^/.]+$/, '');
-
-    const key = `${dir}/${nameWithoutExt}-${timestamp}.${extension}`;
+    const key = buildS3Key(dir, file.originalname);
 
     await this.s3.send(
       new PutObjectCommand({

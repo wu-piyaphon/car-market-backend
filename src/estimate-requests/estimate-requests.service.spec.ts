@@ -36,6 +36,7 @@ describe('EstimateRequestsService', () => {
   };
 
   const mockQueryBuilder = {
+    withDeleted: jest.fn().mockReturnThis(),
     leftJoinAndSelect: jest.fn().mockReturnThis(),
     skip: jest.fn().mockReturnThis(),
     take: jest.fn().mockReturnThis(),
@@ -312,7 +313,10 @@ describe('EstimateRequestsService', () => {
 
       const result = await service.findOneById(id);
 
-      expect(repository.findOne).toHaveBeenCalledWith({ where: { id } });
+      expect(repository.findOne).toHaveBeenCalledWith({
+        where: { id },
+        withDeleted: true,
+      });
       expect(result).toEqual(estimateRequest);
     });
 
@@ -324,7 +328,10 @@ describe('EstimateRequestsService', () => {
         new NotFoundException('Estimate request not found'),
       );
 
-      expect(repository.findOne).toHaveBeenCalledWith({ where: { id } });
+      expect(repository.findOne).toHaveBeenCalledWith({
+        where: { id },
+        withDeleted: true,
+      });
     });
   });
 
@@ -368,7 +375,10 @@ describe('EstimateRequestsService', () => {
 
       const result = await service.update(id, updateDto, userId);
 
-      expect(repository.findOne).toHaveBeenCalledWith({ where: { id } });
+      expect(repository.findOne).toHaveBeenCalledWith({
+        where: { id },
+        withDeleted: true,
+      });
       expect(mockCarBrandsService.findByName).toHaveBeenCalledWith(undefined);
       expect(repository.merge).toHaveBeenCalledWith(existingEstimateRequest, {
         ...updateDto,
@@ -395,7 +405,10 @@ describe('EstimateRequestsService', () => {
         new NotFoundException('Estimate request not found'),
       );
 
-      expect(repository.findOne).toHaveBeenCalledWith({ where: { id } });
+      expect(repository.findOne).toHaveBeenCalledWith({
+        where: { id },
+        withDeleted: true,
+      });
       expect(repository.merge).not.toHaveBeenCalled();
       expect(repository.save).not.toHaveBeenCalled();
     });
@@ -426,7 +439,10 @@ describe('EstimateRequestsService', () => {
 
       await service.delete(id);
 
-      expect(repository.findOne).toHaveBeenCalledWith({ where: { id } });
+      expect(repository.findOne).toHaveBeenCalledWith({
+        where: { id },
+        withDeleted: true,
+      });
       expect(repository.remove).toHaveBeenCalledWith(estimateRequest);
     });
 
@@ -438,7 +454,10 @@ describe('EstimateRequestsService', () => {
         new NotFoundException('Estimate request not found'),
       );
 
-      expect(repository.findOne).toHaveBeenCalledWith({ where: { id } });
+      expect(repository.findOne).toHaveBeenCalledWith({
+        where: { id },
+        withDeleted: true,
+      });
       expect(repository.remove).not.toHaveBeenCalled();
     });
   });

@@ -65,7 +65,9 @@ export class EstimateRequest {
   @UpdateDateColumn({ name: 'updated_at' })
   updatedAt: Date;
 
-  @ManyToOne(() => User, (user) => user.updatedCars, { nullable: true })
+  @ManyToOne(() => User, (user) => user.updatedEstimateRequests, {
+    nullable: true,
+  })
   @JoinColumn({ name: 'updated_by' })
   updatedBy: User;
 }

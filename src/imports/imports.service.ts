@@ -8,10 +8,12 @@ import { Transmission } from '@/common/enums/transmission.enum';
 import { MAX_IMAGE_SIZE } from '@/common/constants/file.constants';
 import {
   assertPublicHttpsUrl,
+  publicOnlyAgent,
   readBodyWithLimit,
 } from '@/common/utils/url.utils';
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import * as Papa from 'papaparse';
+import { fetch } from 'undici';
 import { ImportBrandDto } from './dtos/import-brands.dto';
 
 interface CsvCarRow {
@@ -359,6 +361,7 @@ export class ImportsService {
       await assertPublicHttpsUrl(imageUrl);
       // A redirect could lead to a host the check above never saw
       const response = await fetch(imageUrl, {
+        dispatcher: publicOnlyAgent,
         redirect: 'error',
         signal: AbortSignal.timeout(IMAGE_DOWNLOAD_TIMEOUT_MS),
       });

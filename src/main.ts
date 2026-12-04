@@ -1,9 +1,17 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
+import { NestExpressApplication } from '@nestjs/platform-express';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  // Number of reverse proxies in front of the app. Without it every request
+  // behind a proxy has the proxy's address and shares one rate-limit bucket.
+  const trustedProxies = Number(process.env.TRUST_PROXY);
+  if (Number.isInteger(trustedProxies) && trustedProxies > 0) {
+    app.set('trust proxy', trustedProxies);
+  }
 
   app.setGlobalPrefix('api/v1');
 

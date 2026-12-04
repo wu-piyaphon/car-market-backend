@@ -1,3 +1,4 @@
+import { ThrottlerModule } from '@nestjs/throttler';
 import { Test, TestingModule } from '@nestjs/testing';
 import { SellingRequestsController } from './selling-requests.controller';
 import { SellingRequestsService } from './selling-requests.service';
@@ -26,6 +27,7 @@ describe('SellingRequestsController', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
+      imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }])],
       controllers: [SellingRequestsController],
       providers: [
         {

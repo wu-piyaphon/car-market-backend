@@ -223,7 +223,9 @@ describe('CarsController', () => {
 
       const result = await controller.findAll(query);
 
-      expect(service.findAllPaginated).toHaveBeenCalledWith(query);
+      expect(service.findAllPaginated).toHaveBeenCalledWith(query, {
+        audience: 'public',
+      });
       expect(result).toEqual(expectedResult);
     });
 
@@ -244,7 +246,9 @@ describe('CarsController', () => {
 
       const result = await controller.findAll(query);
 
-      expect(service.findAllPaginated).toHaveBeenCalledWith(query);
+      expect(service.findAllPaginated).toHaveBeenCalledWith(query, {
+        audience: 'public',
+      });
       expect(result).toEqual(expectedResult);
     });
   });

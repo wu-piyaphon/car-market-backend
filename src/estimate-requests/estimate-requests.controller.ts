@@ -1,4 +1,6 @@
 import { JwtAuthGuard } from '@/auth/jwt-auth.guard';
+import { PUBLIC_FORM_THROTTLE } from '@/common/constants/throttle.constants';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { User } from '@/common/decorators/user.decorator';
 import { UserPayload } from '@/common/interfaces/user-payload.interface';
 import {
@@ -33,6 +35,8 @@ export class EstimateRequestsController {
   ) {}
 
   @Post()
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: PUBLIC_FORM_THROTTLE })
   @UseInterceptors(
     FilesInterceptor('files', MAX_ESTIMATE_REQUEST_IMAGES, {
       limits: IMAGE_UPLOAD_LIMITS,

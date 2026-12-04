@@ -1,18 +1,14 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ImportsController } from './imports.controller';
+import { ImportsService } from './imports.service';
 
 describe('ImportsController', () => {
-  let controller: ImportsController;
-
-  beforeEach(async () => {
+  it('should be defined', async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ImportsController],
+      providers: [{ provide: ImportsService, useValue: {} }],
     }).compile();
 
-    controller = module.get<ImportsController>(ImportsController);
-  });
-
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
+    expect(module.get(ImportsController)).toBeDefined();
   });
 });

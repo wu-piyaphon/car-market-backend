@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { CarFilterQueryDto } from '../dtos/car-filter-query.dto';
 import { CarFilterResponseDto } from '../dtos/car-filter-response.dto';
+import { CarType } from '@/car-types/entities/car-type.entity';
 import { Car } from '../entities/car.entity';
 import { CarFilterService } from './car-filter.service';
 
@@ -14,7 +15,17 @@ describe('CarFilterService', () => {
     createQueryBuilder: jest.fn(),
   };
 
+  // Car types are listed even when no car uses them
+  let carTypes: Array<{ id: string; name: string; image: string }>;
+  const mockCarTypesRepository = {
+    createQueryBuilder: jest.fn(() => ({
+      select: jest.fn().mockReturnThis(),
+      getMany: jest.fn(() => Promise.resolve(carTypes)),
+    })),
+  };
+
   beforeEach(async () => {
+    carTypes = [];
     mockQueryBuilder = {
       leftJoin: jest.fn().mockReturnThis(),
       where: jest.fn().mockReturnThis(),
@@ -33,6 +44,10 @@ describe('CarFilterService', () => {
         {
           provide: getRepositoryToken(Car),
           useValue: mockRepository,
+        },
+        {
+          provide: getRepositoryToken(CarType),
+          useValue: mockCarTypesRepository,
         },
       ],
     }).compile();
@@ -85,6 +100,7 @@ describe('CarFilterService', () => {
       const query: CarFilterQueryDto = {};
 
       // Act
+      carTypes = [{ id: 'SUV', name: 'SUV', image: 'suv-url' }];
       const result = await service.getFilters(query);
 
       // Assert
@@ -333,6 +349,7 @@ describe('CarFilterService', () => {
         .mockResolvedValueOnce(mockData[9]);
 
       // Act
+      carTypes = [{ id: 'SUV', name: 'รถ SUV', image: 'suv-url' }];
       const result = await service.getFilters({});
 
       // Assert - Values should be converted to strings, counts to numbers
@@ -379,6 +396,7 @@ describe('CarFilterService', () => {
         .mockResolvedValueOnce([]);
 
       // Act
+      carTypes = [{ id: 'SUV', name: 'SUV', image: 'suv-image-url' }];
       const result = await service.getFilters({});
 
       // Assert

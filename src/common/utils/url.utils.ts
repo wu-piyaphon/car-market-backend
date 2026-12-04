@@ -43,3 +43,36 @@ export async function assertPublicHttpsUrl(url: string): Promise<void> {
     }
   }
 }
+
+/**
+ * Reads a response body, giving up as soon as it passes maxBytes so an
+ * oversized download is never held in memory.
+ */
+export async function readBodyWithLimit(
+  response: Response,
+  maxBytes: number,
+): Promise<Buffer> {
+  const tooLarge = new BadRequestException(
+    `Response is larger than ${maxBytes} bytes`,
+  );
+  if (Number(response.headers.get('content-length')) > maxBytes) {
+    await response.body?.cancel();
+    throw tooLarge;
+  }
+
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  const reader = response.body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {
+      return Buffer.concat(chunks);
+    }
+    received += value.byteLength;
+    if (received > maxBytes) {
+      await reader.cancel();
+      throw tooLarge;
+    }
+    chunks.push(value);
+  }
+}

@@ -6,7 +6,10 @@ import { AwsS3Service } from '@/common/aws-s3.service';
 import { SalesRequestType } from '@/common/enums/request.enum';
 import { Transmission } from '@/common/enums/transmission.enum';
 import { MAX_IMAGE_SIZE } from '@/common/constants/file.constants';
-import { assertPublicHttpsUrl } from '@/common/utils/url.utils';
+import {
+  assertPublicHttpsUrl,
+  readBodyWithLimit,
+} from '@/common/utils/url.utils';
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import * as Papa from 'papaparse';
 import { ImportBrandDto } from './dtos/import-brands.dto';
@@ -37,6 +40,8 @@ interface ImportResult {
     error: string;
   }>;
 }
+
+const IMAGE_DOWNLOAD_TIMEOUT_MS = 10_000;
 
 @Injectable()
 export class ImportsService {
@@ -353,7 +358,10 @@ export class ImportsService {
       // Download image from URL
       await assertPublicHttpsUrl(imageUrl);
       // A redirect could lead to a host the check above never saw
-      const response = await fetch(imageUrl, { redirect: 'error' });
+      const response = await fetch(imageUrl, {
+        redirect: 'error',
+        signal: AbortSignal.timeout(IMAGE_DOWNLOAD_TIMEOUT_MS),
+      });
       if (!response.ok) {
         throw new Error(`Failed to download image: ${response.statusText}`);
       }
@@ -363,10 +371,7 @@ export class ImportsService {
       if (!contentType.startsWith('image/')) {
         throw new Error(`Not an image: ${contentType || 'unknown type'}`);
       }
-      const buffer = Buffer.from(await response.arrayBuffer());
-      if (buffer.length > MAX_IMAGE_SIZE) {
-        throw new Error('Image is larger than 5MB');
-      }
+      const buffer = await readBodyWithLimit(response, MAX_IMAGE_SIZE);
 
       // Extract file extension from content type or URL
       let extension = 'jpg';

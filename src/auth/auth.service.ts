@@ -15,6 +15,8 @@ import { JwtPayload } from '@/common/interfaces/jwt-payload.interface';
 import { AUTH_TOKEN_EXPIRES_IN } from '@/config/auth.config';
 import { UserResponseDto } from '@/users/dtos/user-response.dto';
 
+const POSTGRES_UNIQUE_VIOLATION = '23505';
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -50,11 +52,19 @@ export class AuthService {
       throw new BadRequestException('User already exists');
     }
     const hashedPassword = await bcrypt.hash(password, 10);
-    const user = await this.usersService.create({
-      ...signUpDto,
-      password: hashedPassword,
-      role: Role.ADMIN,
-    });
+    const user = await this.usersService
+      .create({
+        ...signUpDto,
+        password: hashedPassword,
+        role: Role.ADMIN,
+      })
+      .catch((error) => {
+        // Two sign-ups can pass the check above; the unique constraint decides
+        if (error?.code === POSTGRES_UNIQUE_VIOLATION) {
+          throw new BadRequestException('User already exists');
+        }
+        throw error;
+      });
     return this.generateTokens(user.id, user.email);
   }
 

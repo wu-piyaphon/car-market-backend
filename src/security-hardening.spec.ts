@@ -1,11 +1,15 @@
 import { CarBrandsService } from '@/car-brands/car-brands.service';
 import { AwsS3Service } from '@/common/aws-s3.service';
 import { PublicImageFileValidationPipe } from '@/common/pipes/file-validation.presets';
-import { assertPublicHttpsUrl } from '@/common/utils/url.utils';
+import { AuthService } from '@/auth/auth.service';
+import {
+  assertPublicHttpsUrl,
+  readBodyWithLimit,
+} from '@/common/utils/url.utils';
 import { getDatabaseSslOptions, RDS_CA_PATH } from '@/config/ssl';
 import { EstimateRequestsService } from '@/estimate-requests/estimate-requests.service';
 import { ImportBrandsDto } from '@/imports/dtos/import-brands.dto';
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 
@@ -50,6 +54,20 @@ describe('getDatabaseSslOptions', () => {
       getDatabaseSslOptions({ SSL: 'true' }, '/no/such/bundle.pem'),
     ).toThrow(/CA bundle is missing/);
   });
+
+  it.each(['sslmode=require', 'sslmode=no-verify', 'ssl=true'])(
+    'refuses a DATABASE_URL that overrides TLS with %s',
+    (param) => {
+      const env = {
+        SSL: 'true',
+        DATABASE_URL: `postgresql://u:p@db.example.com:5432/x?${param}`,
+      };
+
+      expect(() => getDatabaseSslOptions(env, RDS_CA_PATH)).toThrow(
+        /DATABASE_URL sets/,
+      );
+    },
+  );
 
   it('disables TLS when SSL is not enabled', () => {
     expect(getDatabaseSslOptions({})).toBe(false);
@@ -102,5 +120,55 @@ describe('assertPublicHttpsUrl', () => {
     await expect(
       assertPublicHttpsUrl('https://93.184.216.34/a.png'),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe('readBodyWithLimit', () => {
+  it('returns a body within the limit', async () => {
+    const body = await readBodyWithLimit(new Response('12345'), 5);
+
+    expect(body.toString()).toBe('12345');
+  });
+
+  it('rejects a body that declares a larger size', async () => {
+    const response = new Response('123456', {
+      headers: { 'content-length': '6' },
+    });
+
+    await expect(readBodyWithLimit(response, 5)).rejects.toThrow(/larger/);
+  });
+
+  it('stops reading a stream that passes the limit', async () => {
+    let chunksSent = 0;
+    const stream = new ReadableStream({
+      pull(controller) {
+        chunksSent++;
+        controller.enqueue(new Uint8Array(4));
+      },
+    });
+
+    await expect(readBodyWithLimit(new Response(stream), 10)).rejects.toThrow(
+      /larger/,
+    );
+    expect(chunksSent).toBeLessThan(10);
+  });
+});
+
+describe('AuthService.signUp', () => {
+  it('reports an existing user when the insert hits the unique constraint', async () => {
+    const usersService = {
+      findOne: jest.fn().mockResolvedValue(null),
+      create: jest.fn().mockRejectedValue({ code: '23505' }),
+    };
+    const service = new AuthService({} as any, usersService as any);
+
+    await expect(
+      service.signUp({
+        email: 'a@example.com',
+        password: 'pw',
+        firstName: 'A',
+        lastName: 'B',
+      }),
+    ).rejects.toThrow(new BadRequestException('User already exists'));
   });
 });

@@ -23,13 +23,13 @@ export class EstimateRequestsService {
     request: CreateEstimateRequestDto,
     files: Express.Multer.File[],
   ): Promise<EstimateRequest> {
+    const foundBrand = await this.carBrandsService.findOne(request.brand);
+
     const images = await Promise.all(
       files.map((file) =>
         this.awsS3Service.uploadFile(file, 'estimate-requests'),
       ),
     );
-
-    const foundBrand = await this.carBrandsService.findOne(request.brand);
 
     const estimateRequest = this.estimateRequestsRepository.create({
       ...request,

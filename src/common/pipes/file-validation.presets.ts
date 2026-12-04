@@ -15,6 +15,12 @@ export const ImageFileValidationPipe = new FileValidationPipe({
   ],
 });
 
+// Anonymous uploads: no SVG, which can carry script
+export const PublicImageFileValidationPipe = new FileValidationPipe({
+  maxSize: MAX_IMAGE_SIZE,
+  allowedMimeTypes: ['image/jpeg', 'image/png', 'image/jpg', 'image/webp'],
+});
+
 export const OptionalImageFileValidationPipe = new FileValidationPipe({
   maxSize: MAX_IMAGE_SIZE,
   allowedMimeTypes: [

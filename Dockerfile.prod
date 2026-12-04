@@ -18,7 +18,7 @@ WORKDIR /app
 # Copy only production dependencies and compiled build artifacts
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/src/certs ./dist/certs
+COPY --from=builder /app/src/certs ./dist/src/certs
 COPY --from=builder /app/migrations ./migrations
 COPY package.json ./
 

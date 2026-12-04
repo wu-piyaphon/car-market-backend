@@ -12,7 +12,7 @@
 | Deploy | CI build image ขึ้น Docker Hub แล้ว GitHub Actions self-hosted runner บน EC2 ดึงมารัน | `.github/workflows/ci.yml`, `cd.yml` |
 | Database | PostgreSQL บน RDS ต่อแบบ SSL (`SSL=true`) | `src/config/ssl.ts`, `src/certs/rds-ca-bundle.pem` |
 | รูปภาพ | S3 region `ap-southeast-7` bucket `good-car-market-ap-southeast-7` และ `car-market-storage-bucket` | `src/common/aws-s3.service.ts` |
-| เว็บลูกค้าและเว็บ admin | น่าจะอยู่บน Vercel (เดาจากรายการ CORS ใน `src/main.ts`) | ไม่ต้องย้าย |
+| เว็บลูกค้าและเว็บ admin | Vercel Hobby plan ซึ่งอนุญาตเฉพาะงานที่ไม่ใช่เชิงพาณิชย์ | รายการ CORS ใน `src/main.ts` |
 
 Config ของ nginx, certbot และ Security Group ไม่อยู่ใน repo มันอยู่บนเครื่อง EC2 และใน AWS console เท่านั้น
 
@@ -20,11 +20,13 @@ Config ของ nginx, certbot และ Security Group ไม่อยู่�
 
 | ส่วน | ของที่ใช้ |
 |---|---|
-| เครื่อง | Vultr Cloud Compute High Performance, 1 vCPU / 2 GB / 50 GB NVMe, Singapore, เปิด Auto Backups |
+| เครื่องแอป | Vultr Cloud Compute High Performance, 1 vCPU / 1 GB / 25 GB NVMe, Singapore ไม่เปิด Auto Backups เพราะไม่มีข้อมูลสำคัญบนเครื่อง |
 | HTTPS | Cloudflare Tunnel (`cloudflared`) ผูก `api.goodcarmarket.com` เข้า port 8080 ไม่มี nginx ไม่มีไฟล์ cert ไม่เปิด port 80/443 |
-| Database | Postgres 17 เป็น container บนเครื่องเดียวกัน ไม่ตั้ง `SSL` ต่อจากบ้านผ่าน SSH tunnel |
+| Database | Vultr Managed Database for PostgreSQL, Regular Performance 1 vCPU / 1 GB / 25 GB, Singapore ต่อแบบ SSL อนุญาตเฉพาะ IP ของเครื่องแอป ต่อจากบ้านผ่าน SSH tunnel |
 | รูปภาพ | Cloudflare R2 ผูกโดเมน `img.goodcarmarket.com` |
-| DNS | Cloudflare record ที่ชี้ไป Vercel ตั้งเป็น DNS only |
+| เว็บลูกค้า (Next.js 15) | Cloudflare Workers ผ่าน OpenNext (`@opennextjs/cloudflare`) |
+| เว็บ admin (React Router SPA) | Cloudflare Workers static assets ที่ `admin.goodcarmarket.com` |
+| DNS | Cloudflare ระหว่างที่เว็บยังอยู่ Vercel ให้ตั้ง record ที่ชี้ไป Vercel เป็น DNS only |
 | Deploy | self-hosted runner ตัวใหม่บนเครื่อง Vultr ใช้ workflow เดิม |
 
 ## เช็กก่อนเริ่ม
@@ -33,18 +35,21 @@ Config ของ nginx, certbot และ Security Group ไม่อยู่�
 - [ ] ขนาด DB (`SELECT pg_size_pretty(pg_database_size(current_database()));`) และขนาดรวมของ S3 ทั้งสอง bucket
 - [ ] production ใช้ bucket ไหน ดูจาก secret `AWS_S3_BUCKET` และจาก URL ในตาราง
 - [ ] แจ้งลูกค้าว่าเซิร์ฟเวอร์จะย้ายจากไทยไป Singapore และนัดช่วง downtime
+- [ ] ตอนกดสร้าง Managed Database: แผน $15 มีที่ Singapore ไหม รองรับ Postgres 17 ไหม และ backup กู้ย้อนได้ละเอียดแค่ไหน
 - [ ] จด config เดิมจาก EC2 เก็บไว้ก่อนปิดเครื่อง: `/etc/nginx/sites-available/*` และ `docker ps`
 
 ## ช่วงที่ 1: เตรียม (เว็บจริงยังอยู่บน AWS)
 
 1. สมัคร Cloudflare แล้วเพิ่มโดเมน `goodcarmarket.com` คัดลอก DNS record เดิมให้ครบ จากนั้นเปลี่ยน nameserver ที่ผู้จดโดเมน record ของ API ให้ชี้ EC2 ตามเดิมไปก่อน
-2. เปิดเครื่อง Vultr ลง Docker ตั้ง firewall ให้เปิดแค่ SSH
-3. เพิ่ม `docker-compose.prod.yml` ใน repo มี 3 service: `app`, `db` (postgres:17-alpine พร้อม volume) และ `cloudflared`
-4. แก้ `cd.yml` ให้ container แอปอยู่ network เดียวกับ `db`
-5. สร้าง Tunnel ในหน้า Cloudflare Zero Trust ผูกกับ hostname ทดสอบ เช่น `api-new.goodcarmarket.com`
-6. ซ้อมย้าย DB: `pg_dump` จาก RDS แล้ว restore ลงเครื่องใหม่ จับเวลาไว้
-7. ทดสอบ API ผ่าน hostname ทดสอบ รวมถึง login และ rate limit (`TRUST_PROXY=1`)
-8. ตั้ง cron `pg_dump` รายวัน ส่งไฟล์ไปเก็บใน R2
+2. เปิดเครื่องแอปบน Vultr ลง Docker ตั้ง firewall ให้เปิดแค่ SSH
+3. สร้าง Managed Database แล้วใส่ IP ของเครื่องแอปใน Trusted Sources เพียงรายการเดียว
+4. ดาวน์โหลด CA certificate ของ Managed Database แล้วต่อท้ายลงใน `src/certs/rds-ca-bundle.pem` ไฟล์เดียวมีได้หลาย cert image เดียวกันจึงต่อได้ทั้ง RDS และ Vultr และ deploy ก่อนวันสลับได้โดยของเดิมไม่พัง
+5. เตรียม `DATABASE_URL` ของ Vultr โดยตัด `?sslmode=...` ออก เพราะ `src/config/ssl.ts` จะ error ถ้า URL มี parameter นี้
+6. เพิ่ม `docker-compose.prod.yml` ใน repo มี 2 service: `app` และ `cloudflared`
+7. สร้าง Tunnel ในหน้า Cloudflare Zero Trust ผูกกับ hostname ทดสอบ เช่น `api-new.goodcarmarket.com`
+8. ซ้อมย้าย DB: `pg_dump` จาก RDS แล้ว restore ลง Managed Database จับเวลาไว้
+9. ทดสอบ API ผ่าน hostname ทดสอบ รวมถึง login และ rate limit (`TRUST_PROXY=1`)
+10. ซ้อมกู้ข้อมูลจาก backup ของ Managed Database หนึ่งครั้ง ให้รู้ขั้นตอนก่อนต้องใช้จริง
 
 ## ช่วงที่ 2: สลับ server + DB
 
@@ -52,9 +57,9 @@ Config ของ nginx, certbot และ Security Group ไม่อยู่�
 
 1. แจ้งลูกค้าให้หยุดใช้หน้า admin
 2. หยุด container บน EC2
-3. `pg_dump` จาก RDS แล้ว restore ลงเครื่อง Vultr
-4. ตั้ง secret `DATABASE_URL` ใหม่ใน GitHub และลบ variable `SSL`
-5. ลงทะเบียน self-hosted runner บนเครื่อง Vultr และถอด runner ของ EC2 ออก
+3. `pg_dump` จาก RDS แล้ว restore ลง Managed Database
+4. ตั้ง secret `DATABASE_URL` ใหม่ใน GitHub และคง variable `SSL=true` ไว้
+5. ลงทะเบียน self-hosted runner บนเครื่องแอป และถอด runner ของ EC2 ออก
 6. รัน CD ให้ deploy ลงเครื่องใหม่
 7. ย้าย hostname `api.goodcarmarket.com` เข้า Tunnel
 8. ทดสอบจากเว็บจริง: ดูรายการรถ, ส่งฟอร์มประเมินราคา, login admin, อัปโหลดรูป (ตอนนี้ยังขึ้น S3)
@@ -66,6 +71,7 @@ Config ของ nginx, certbot และ Security Group ไม่อยู่�
 - [ ] เก็บไฟล์ dump ครั้งสุดท้ายของ RDS ไว้ แล้วลบ RDS instance และ snapshot
 - [ ] Terminate EC2 ลบ EBS volume และคืน Elastic IP
 - [ ] ลบ Security Group และ key pair ที่ไม่ใช้
+- [ ] ตัด cert ของ RDS ออกจากไฟล์ CA แล้วเปลี่ยนชื่อไฟล์และ `RDS_CA_PATH` ใน `src/config/ssl.ts` ให้ไม่อ้าง RDS
 
 ## ช่วงที่ 3: ย้ายรูปไป R2
 
@@ -92,24 +98,56 @@ Config ของ nginx, certbot และ Security Group ไม่อยู่�
 - [ ] ลบ S3 bucket ทั้งสอง
 - [ ] ลบ IAM user และ access key
 - [ ] ลบ secret `AWS_*` ใน GitHub
-- [ ] ลบ `src/certs/rds-ca-bundle.pem` และบรรทัด `COPY` ใน `Dockerfile.prod` ถ้าไม่ใช้ SSL กับ DB แล้ว
 - [ ] ดูบิล AWS เดือนถัดไปว่าเป็นศูนย์ แล้วปิดบัญชี
+
+## ช่วงที่ 4: ย้ายเว็บทั้งสองจาก Vercel ไป Cloudflare
+
+ทำหลังปิด AWS แล้ว งานนี้อยู่ใน repo `car-market-admin-web` และ `car-market-client-web` ก่อนเริ่มให้อ่านเงื่อนไข Hobby plan ของ Vercel ฉบับปัจจุบัน ถ้าเสี่ยงโดนระงับให้เลื่อนช่วงนี้ขึ้นมาทำก่อน
+
+เว็บ admin (ง่าย ทำก่อน):
+
+1. สร้างโปรเจกต์บน Cloudflare ผูกกับ GitHub repo ตั้ง build command `yarn build` และ output `build/client`
+2. ตั้งให้ทุก path ที่ไม่เจอไฟล์ตอบด้วย `index.html` เพราะเป็น SPA (`ssr: false`)
+3. ตั้ง env ตอน build: `VITE_API_URL`
+4. ผูกโดเมน `admin.goodcarmarket.com` แล้วเพิ่มโดเมนนี้ในรายการ CORS ของ `src/main.ts`
+5. ทดสอบ login, สร้างรถ, แก้รถ และอัปโหลดรูป
+
+เว็บลูกค้า (ต้องทดสอบมากกว่า):
+
+1. ติดตั้ง `@opennextjs/cloudflare` และ `wrangler` ตามเอกสาร OpenNext ฉบับปัจจุบัน
+2. ตั้ง incremental cache ของ OpenNext เพราะเว็บใช้ ISR: `revalidate = 3600` กับ `generateStaticParams` ใน `app/cars/[slug]/page.tsx` และ `fetch` แบบ `revalidate: 60` ในหน้าแรก, `car-selling` และ `loan-calculator`
+3. ทดสอบ server actions ใน `services/actions/`, `app/sitemap.ts` และ `app/robots.ts`
+4. ตั้ง env: `NEXT_PUBLIC_API_BASE_URL`
+5. เปิด Workers Paid ตั้งแต่ต้น เพราะ Next.js บนแผนฟรีเคยพังกับเว็บอื่นแม้โหลดไม่มาก แล้ว deploy ไปที่ hostname ทดสอบก่อน
+6. ย้ายโดเมน `goodcarmarket.com` และ `www` จาก Vercel มาที่ Worker
+7. ตรวจ redirect `/tag/*` และ `/feed/*` ใน `next.config.ts` และตรวจ Google Search Console หลังย้าย 1 สัปดาห์
+
+หลังย้ายครบ:
+
+- [ ] ลบ `*.vercel.app` ออกจากรายการ CORS ใน `src/main.ts`
+- [ ] ลบโปรเจกต์บน Vercel
+
+ข้อควรระวังเรื่องขนาดอัปโหลด: Cloudflare แผนฟรีจำกัด request ที่ 100 MB ส่วนหน้า admin ส่งรูปรถทั้งหมดใน `FormData` เดียว (`car-create-edit-view.tsx`) และ backend อนุญาต 30 รูป รูปละ 5 MB รวมได้ถึง 150 MB ข้อจำกัดนี้เริ่มมีผลตั้งแต่ช่วงที่ 2 เมื่อ API เข้า Tunnel ให้ทดสอบรถที่มีรูปเยอะสุด ถ้าเกินให้ลด `MAX_CAR_IMAGES` หรือแยกอัปโหลดทีละรูป
 
 ## ราคา (เช็กเมื่อ 2026-12-04)
 
 | รายการ | ราคา | แหล่งที่เช็ก |
 |---|---|---|
-| Vultr High Performance 1 vCPU / 2 GB / 50 GB NVMe / 3 TB | $12.00/เดือน หรือ $0.018/ชม. | vultr.com/pricing |
-| Vultr Auto Backups | +20% ของราคาเครื่อง = $2.40/เดือน | docs.vultr.com |
+| Vultr High Performance 1 vCPU / 1 GB / 25 GB NVMe / 2 TB (เครื่องแอป) | $6.00/เดือน หรือ $0.009/ชม. | vultr.com/pricing |
+| Vultr Managed PostgreSQL Regular Performance 1 vCPU / 1 GB / 25 GB | $15.00/เดือน หรือ $0.022/ชม. | vultr.com/pricing |
 | R2 Standard storage | ฟรี 10 GB แรก แล้ว $0.015/GB ต่อเดือน | developers.cloudflare.com/r2/pricing |
 | R2 Class A (เขียน, list) | ฟรี 1 ล้านครั้ง/เดือน แล้ว $4.50/ล้านครั้ง | เดียวกัน |
 | R2 Class B (อ่าน) | ฟรี 10 ล้านครั้ง/เดือน แล้ว $0.36/ล้านครั้ง | เดียวกัน |
 | R2 egress และการลบไฟล์ | ฟรี | เดียวกัน |
 | Cloudflare DNS และ Tunnel | ฟรี | บล็อก Cloudflare และเว็บอื่น ยังไม่ได้เปิดหน้า pricing ทางการ |
+| Cloudflare Workers Paid สำหรับเว็บทั้งสอง | $5.00/เดือน | จากความจำ ยังไม่ได้เช็กหน้า pricing |
 
-รวมค่าใช้จ่ายประจำ: **$14.40/เดือน** ถ้ารูปไม่เกิน 10 GB และเกินจากนั้น GB ละ $0.015 R2 ปัดขึ้นเป็นหน่วยเต็มเสมอ เช่น 10.1 GB คิดเป็น 11 GB
+รวมค่าใช้จ่ายประจำ: **$26.00/เดือน** ถ้ารูปไม่เกิน 10 GB และเกินจากนั้น GB ละ $0.015 R2 ปัดขึ้นเป็นหน่วยเต็มเสมอ เช่น 10.1 GB คิดเป็น 11 GB
 
-ตัวเลือกที่ถูกกว่า: Vultr Regular Performance 1 vCPU / 2 GB / 55 GB ราคา $10.00/เดือน ใช้ CPU รุ่นเก่าและ SSD ธรรมดา ต่างกันเดือนละ $2 จึงไม่คุ้มที่จะลด
+ตัวเลือกอื่น:
+
+- Managed PostgreSQL High Performance 1 GB / 32 GB ราคา $18.00/เดือน ใช้ถ้า DB ช้า
+- เครื่องเดียว 2 GB รัน Postgres เองพร้อม Auto Backups รวม $14.40/เดือน ถูกกว่า $6.60 แต่ต้องดูแล backup และอัปเดต Postgres เอง จึงไม่เลือก
 
 ฝั่ง AWS ที่ต้องรู้ตอนย้ายออก:
 
@@ -126,11 +164,13 @@ Config ของ nginx, certbot และ Security Group ไม่อยู่�
 | S3 | $0.22 | $0.23 |
 | Glue, CloudWatch, KMS, Data Transfer | $0.00 | $0.00 |
 
-เทียบกับของใหม่ $14.40/เดือนก่อนภาษี ประหยัดได้ราว $21–24/เดือน ขึ้นกับว่า Vultr เก็บ VAT 7% หรือไม่
+ของเดิมคือ EC2 t3.micro (2 vCPU burst / 1 GB) และ RDS db.t4g.micro (2 vCPU burst / 1 GB) ยืนยันจาก console แล้ว
+
+เทียบกับของใหม่ $26.00/เดือนก่อนภาษี ประหยัดได้ราว $11–12.50/เดือน ขึ้นกับ VAT 7% ของ Vultr ทางเลือกที่ไม่ย้ายเว็บคือ Vercel Pro ราว $20/เดือน ซึ่งจะทำให้รวมเป็น $41/เดือน
 
 ## ลดค่าใช้จ่ายซ้ำซ้อน
 
-- Vultr คิดเงินรายชั่วโมง เครื่องพร้อม backup เปิดเตรียมหนึ่งสัปดาห์ (168 ชม.) คิดเป็นราว $3.60
+- Vultr คิดเงินรายชั่วโมง เครื่องแอปและ Managed Database เปิดเตรียมหนึ่งสัปดาห์ (168 ชม.) คิดเป็นราว $5.20
 - AWS ก็คิดรายชั่วโมง ไม่ต้องรอสิ้นเดือน ลบ RDS และ EC2 ได้ทันทีที่มั่นใจ
 - หลังสลับแล้ว RDS ตัวเก่าไม่มีข้อมูลใหม่ จึงใช้ถอยกลับไม่ได้จริง ให้เก็บไฟล์ dump แทนการเปิด RDS ทิ้งไว้
 - ถ้ารูปรวมเกิน 100 GB ให้แบ่ง copy ข้ามเดือน หรือยอมจ่ายส่วนเกิน
@@ -139,7 +179,7 @@ Config ของ nginx, certbot และ Security Group ไม่อยู่�
 ## วิธีต่อ DB จากบ้าน
 
 ```bash
-ssh -L 5433:localhost:5432 user@<ip เครื่อง vultr>
+ssh -L 5433:<host ของ managed database>:<port> user@<ip เครื่องแอป>
 ```
 
-แล้วต่อ DB client ไปที่ `localhost:5433` ต้อง publish port ของ container `db` ไว้ที่ `127.0.0.1:5432` เท่านั้น ห้ามเปิดออกอินเทอร์เน็ต
+แล้วต่อ DB client ไปที่ `localhost:5433` โดยเปิด SSL วิธีนี้วิ่งผ่านเครื่องแอปซึ่งอยู่ใน Trusted Sources อยู่แล้ว จึงไม่ต้องเพิ่ม IP บ้าน DB client อย่าง DBeaver และ TablePlus ตั้ง SSH tunnel แบบนี้ได้ในตัว

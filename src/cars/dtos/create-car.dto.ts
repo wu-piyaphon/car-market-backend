@@ -100,5 +100,5 @@ export class CreateCarDto {
   @IsOptional()
   @Transform(({ value }) => toBoolean(value))
   @ApiProperty({ description: 'Car active status', default: true })
-  isActive?: boolean = true;
+  isActive?: boolean;
 }

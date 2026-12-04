@@ -8,7 +8,7 @@ import { AwsS3Service } from '@/common/aws-s3.service';
 import { TRANSMISSION_TRANSLATIONS } from '@/common/constants/translation.constants';
 import { PaginationResponseDto } from '@/common/dtos/pagination-response.dto';
 import { generateCarSlug } from '@/common/utils/slug.utils';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
@@ -20,6 +20,8 @@ const CAR_IMAGE_DESTINATION = (brand: string) => `cars/${brand}`;
 
 @Injectable()
 export class CarsService {
+  private readonly logger = new Logger(CarsService.name);
+
   constructor(
     @InjectRepository(Car)
     private carsRepository: Repository<Car>,
@@ -115,7 +117,7 @@ export class CarsService {
     ];
 
     eqFilters.forEach(({ field, value, path }) => {
-      if (!!value) {
+      if (value !== undefined && value !== null && value !== '') {
         qb.andWhere(`${path} = :${field}`, { [field]: value });
       }
     });
@@ -204,16 +206,11 @@ export class CarsService {
     const existingCar = await this.findOneById(carId);
 
     const oldImages = existingCar.images;
-    if (oldImages.length > 0) {
-      await this.awsS3Service.deleteFile(oldImages);
-    }
+    const brandId = updateCarDto.brandId ?? existingCar.brand.id;
 
     const images = await Promise.all(
       files.map((image) =>
-        this.awsS3Service.uploadFile(
-          image,
-          CAR_IMAGE_DESTINATION(updateCarDto.brandId),
-        ),
+        this.awsS3Service.uploadFile(image, CAR_IMAGE_DESTINATION(brandId)),
       ),
     );
 
@@ -231,12 +228,24 @@ export class CarsService {
       images,
     });
 
-    return this.carsRepository.save({
+    const savedCar = await this.carsRepository.save({
       ...updatedCar,
       updatedBy: {
         id: userId,
       },
     });
+
+    if (oldImages.length > 0) {
+      try {
+        await this.awsS3Service.deleteFile(oldImages);
+      } catch (error) {
+        this.logger.warn(
+          `Car ${carId} saved but old images were not deleted: ${error.message}`,
+        );
+      }
+    }
+
+    return savedCar;
   }
 
   async activate(carId: string, userId: string) {

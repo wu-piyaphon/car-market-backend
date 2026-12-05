@@ -11,6 +11,7 @@ repo นี้เป็น public จึงไม่จดอีเมลขอ�
 | ส่วน | ของที่ใช้ | อ้างอิง |
 |---|---|---|
 | Backend | Docker container บน EC2 port 8080 มี nginx + Let's Encrypt อยู่ข้างหน้า | `.github/workflows/cd.yml` |
+| โดเมนของ API | `goodmarketrayong.com` ผ่าน Cloudflare proxy ไม่อยู่ในโค้ด อยู่ใน env ของ Vercel เท่านั้น | `NEXT_PUBLIC_API_BASE_URL`, `VITE_API_URL` |
 | Deploy | CI build image ขึ้น Docker Hub แล้ว GitHub Actions self-hosted runner บน EC2 ดึงมารัน | `.github/workflows/ci.yml`, `cd.yml` |
 | Database | PostgreSQL บน RDS ต่อแบบ SSL (`SSL=true`) | `src/config/ssl.ts`, `src/certs/rds-ca-bundle.pem` |
 | รูปภาพ | S3 region `ap-southeast-7` bucket `good-car-market-ap-southeast-7` และ `car-market-storage-bucket` | `src/common/aws-s3.service.ts` |
@@ -49,24 +50,24 @@ Config ของ nginx, certbot และ Security Group ไม่อยู่�
 - [x] สร้างอีเมลกลางของกิจการ (Outlook) สำหรับเป็นเจ้าของบัญชีทั้งหมด
 - [x] สมัครบัญชี Cloudflare ใหม่ด้วยอีเมลกลาง
 - [x] เชิญผู้ดูแลเป็นสมาชิกของบัญชี Cloudflare ใหม่ และรับคำเชิญแล้ว
-- [ ] ตั้ง 2FA และข้อมูลกู้บัญชีของอีเมลกลางและ Cloudflare ให้เป็นของลูกค้า เก็บ recovery code ไว้กับลูกค้า
-- [ ] Export DNS record จากบัญชี Cloudflare เดิม (DNS Records → Import and Export)
-- [ ] ตรวจว่า DNSSEC ปิดอยู่ ทั้งใน Cloudflare บัญชีเดิมและที่ Squarespace ถ้าเปิดอยู่ให้ปิดแล้วรอราวหนึ่งวัน
-- [ ] เพิ่มโดเมนในบัญชี Cloudflare ใหม่ แล้ว import record ตรวจว่า record ของ Vercel ยังเป็น DNS only
-- [ ] เปลี่ยน nameserver ที่ Squarespace เป็นคู่ที่บัญชีใหม่ให้มา
-- [ ] รอบัญชีใหม่ขึ้นสถานะ Active แล้วลบโดเมนออกจากบัญชีเดิม
-- [ ] ตกลงกับลูกค้าว่าใช้บัตรใครผูกกับ Cloudflare (R2, Workers Paid) และ Vultr
+- [x] Export DNS record จากบัญชี Cloudflare เดิม (DNS Records → Import and Export) ได้ 6 record: A ของ apex, CNAME ของ `www`, TXT 4 รายการ (Google 2, `_vercel` 2)
+- [x] ตรวจว่า DNSSEC ปิดอยู่ ทั้งใน Cloudflare บัญชีเดิมและที่ Squarespace (ปิดทั้งสองฝั่ง และไม่มี DS record ที่ registry เช็กเมื่อ 2026-12-05)
+- [x] เพิ่มโดเมนในบัญชี Cloudflare ใหม่ แล้ว import record ตรวจว่า record ของ Vercel ยังเป็น DNS only (nameserver คู่ใหม่ `martha` และ `rohin.ns.cloudflare.com` ตอบครบ 6 record แล้ว)
+- [x] เปลี่ยน nameserver ที่ Squarespace เป็นคู่ที่บัญชีใหม่ให้มา (เปลี่ยนเมื่อ 2026-12-05 resolver สาธารณะบางตัวยังจำคู่เดิมได้ถึงราว 48 ชม.)
+- [ ] รอบัญชีใหม่ขึ้นสถานะ Active และรอให้ครบ 48 ชม. หลังเปลี่ยน nameserver (ไม่ก่อน 2026-12-07) แล้วลบโดเมนออกจากบัญชีเดิม
+- [x] บัตรที่ผูกกับ Cloudflare (R2, Workers Paid) และ Vultr: ใช้บัตรของผู้ดูแล (ตัดสินใจ 2026-12-05)
 - [ ] สมัคร Vultr ด้วยอีเมลกลางเดียวกัน
-- [ ] ตัดสินใจว่าโดเมนอื่นของลูกค้าที่อยู่ในบัญชี Cloudflare เดิมจะย้ายมาด้วยหรือไม่
+- [x] ตัดสินใจเรื่อง `goodmarketrayong.com` (โดเมนของ API เดิม): ไม่ย้ายเข้าบัญชีใหม่ ปล่อยไว้ในบัญชี Cloudflare เดิมชี้ EC2 จนจบช่วงที่ 2 แล้วเลิกใช้ API ตัวใหม่ใช้ `api.goodcarmarket.com` แทน (ตัดสินใจ 2026-12-05)
 
-เรื่องอีเมลของโดเมน: โดเมนไม่มี MX record (เช็กเมื่อ 2026-12-05) กล่องจดหมาย `@goodcarmarket.com` จึงรับอีเมลไม่ได้ ต้องถามลูกค้าว่ายังใช้อยู่ไหม
+เรื่องอีเมลของโดเมน: เดิมโดเมนไม่มี MX record กล่องจดหมาย `@goodcarmarket.com` จึงรับอีเมลไม่ได้ เมื่อ 2026-12-05 เปิด Cloudflare Email Routing (ฟรี) ในบัญชีใหม่ให้ส่งต่ออีเมลของโดเมนไปอีเมลกลาง มี MX 3 ตัว (`route1`–`route3.mx.cloudflare.net`) และ SPF แล้ว รับได้อย่างเดียว ส่งออกในชื่อโดเมนไม่ได้
 
-- ถ้าใช้: เพิ่ม MX และ SPF ตามที่ Google Workspace ระบุ
-- ถ้าไม่ใช้: ย้ายอีเมลของบริการที่ยังผูกกับกล่องเดิมไปอีเมลกลาง ปิดบริการเก่าที่ไม่ใช้แล้ว จากนั้นยกเลิก Google Workspace
+- [x] ทดสอบส่งอีเมลเข้าที่อยู่ของโดเมนแล้วดูว่าถึงอีเมลกลาง (ถึงเมื่อ 2026-12-05 แต่เข้าโฟลเดอร์ Junk ซึ่งลบเองใน 10 วัน เวลารออีเมลยืนยันให้ดู Junk ด้วย)
+- [ ] เช็กว่าบัญชี AWS root, Vercel, Docker Hub, GitHub และ Squarespace ผูกกับอีเมลอะไร ตัวที่ผูกกับ `@goodcarmarket.com` ให้ย้ายไปอีเมลกลาง
+- [ ] ถามลูกค้าว่ายังใช้ Google Workspace ไหม ถ้าไม่ใช้ให้ยกเลิก
 
 ## ช่วงที่ 1: เตรียม (เว็บจริงยังอยู่บน AWS)
 
-1. ทำช่วงที่ 0 ให้ครบ โดเมนต้องอยู่ในบัญชี Cloudflare ใหม่แล้ว record ของ API ยังชี้ EC2 ตามเดิม
+1. ทำช่วงที่ 0 ให้ครบ โดเมน `goodcarmarket.com` ต้องอยู่ในบัญชี Cloudflare ใหม่แล้ว ส่วน API ยังใช้ `goodmarketrayong.com` ในบัญชีเดิมชี้ EC2 ตามเดิม
 2. เปิดเครื่องแอปบน Vultr ลง Docker ตั้ง firewall ให้เปิดแค่ SSH
 3. สร้าง Managed Database แล้วใส่ IP ของเครื่องแอปใน Trusted Sources เพียงรายการเดียว
 4. ดาวน์โหลด CA certificate ของ Managed Database แล้วต่อท้ายลงใน `src/certs/rds-ca-bundle.pem` ไฟล์เดียวมีได้หลาย cert image เดียวกันจึงต่อได้ทั้ง RDS และ Vultr และ deploy ก่อนวันสลับได้โดยของเดิมไม่พัง
@@ -87,12 +88,16 @@ Config ของ nginx, certbot และ Security Group ไม่อยู่�
 4. ตั้ง secret `DATABASE_URL` ใหม่ใน GitHub และคง variable `SSL=true` ไว้
 5. ลงทะเบียน self-hosted runner บนเครื่องแอป และถอด runner ของ EC2 ออก
 6. รัน CD ให้ deploy ลงเครื่องใหม่
-7. ย้าย hostname `api.goodcarmarket.com` เข้า Tunnel
-8. ทดสอบจากเว็บจริง: ดูรายการรถ, ส่งฟอร์มประเมินราคา, login admin, อัปโหลดรูป (ตอนนี้ยังขึ้น S3)
+7. ผูก hostname `api.goodcarmarket.com` เข้า Tunnel (hostname ใหม่ ไม่ได้ย้ายมาจาก EC2)
+8. แก้ env ใน Vercel ให้ชี้ `https://api.goodcarmarket.com`: `NEXT_PUBLIC_API_BASE_URL` ของเว็บลูกค้า และ `VITE_API_URL` ของเว็บ admin แล้ว redeploy ทั้งสองเว็บ CORS ไม่ต้องแก้
+9. ทดสอบจากเว็บจริง: ดูรายการรถ, ส่งฟอร์มประเมินราคา, login admin, อัปโหลดรูป (ตอนนี้ยังขึ้น S3)
 
-ถ้าพังให้ถอยกลับโดยชี้ DNS ของ API กลับไป EC2 แล้วเปิด container เดิม ทำได้เฉพาะก่อนมีข้อมูลใหม่เข้า DB ตัวใหม่
+ถ้าพังให้ถอยกลับโดยเปิด container เดิมบน EC2 แล้วแก้ env ทั้งสองตัวใน Vercel กลับเป็น `goodmarketrayong.com` และ redeploy ทำได้เฉพาะก่อนมีข้อมูลใหม่เข้า DB ตัวใหม่
 
 หลังผ่าน 1–3 วัน:
+
+- [ ] ตรวจว่าไม่มีอะไรนอกเว็บทั้งสองเรียก API ผ่าน `goodmarketrayong.com` (webhook, สคริปต์ หรือบริการภายนอก)
+- [ ] ลบ zone `goodmarketrayong.com` ออกจากบัญชี Cloudflare เดิม และปิด auto-renew ของโดเมนที่ผู้รับจดทะเบียน
 
 - [ ] เก็บไฟล์ dump ครั้งสุดท้ายของ RDS ไว้ แล้วลบ RDS instance และ snapshot
 - [ ] Terminate EC2 ลบ EBS volume และคืน Elastic IP

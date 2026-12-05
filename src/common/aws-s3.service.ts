@@ -1,4 +1,8 @@
-import { buildS3Key, extractS3KeyFromUrl } from '@/common/utils/s3.utils';
+import {
+  buildS3Key,
+  extractS3KeyFromUrl,
+  trimTrailingSlashes,
+} from '@/common/utils/s3.utils';
 import {
   DeleteObjectsCommand,
   PutObjectCommand,
@@ -11,16 +15,32 @@ import { ConfigService } from '@nestjs/config';
 export class AwsS3Service {
   private s3: S3Client;
   private bucket: string;
+  private publicBaseUrl: string;
 
   constructor(private readonly configService: ConfigService) {
+    const region = this.configService.get('AWS_REGION');
+    // Set only for S3-compatible storage that is not AWS, such as Cloudflare R2
+    const endpoint = this.configService.get('STORAGE_ENDPOINT');
+    const publicUrl = this.configService.get('STORAGE_PUBLIC_URL');
+    this.bucket = this.configService.get('AWS_S3_BUCKET');
+
+    if (endpoint && !publicUrl) {
+      throw new Error(
+        'STORAGE_PUBLIC_URL is required when STORAGE_ENDPOINT is set',
+      );
+    }
+
     this.s3 = new S3Client({
-      region: this.configService.get('AWS_REGION'),
+      region,
+      ...(endpoint ? { endpoint } : {}),
       credentials: {
         accessKeyId: this.configService.get('AWS_ACCESS_KEY_ID'),
         secretAccessKey: this.configService.get('AWS_SECRET_ACCESS_KEY'),
       },
     });
-    this.bucket = this.configService.get('AWS_S3_BUCKET');
+    this.publicBaseUrl = publicUrl
+      ? trimTrailingSlashes(publicUrl)
+      : `https://${this.bucket}.s3.${region}.amazonaws.com`;
   }
 
   async uploadFile(file: Express.Multer.File, dir: string): Promise<string> {
@@ -36,7 +56,7 @@ export class AwsS3Service {
       }),
     );
 
-    return `https://${this.bucket}.s3.${this.configService.get('AWS_REGION')}.amazonaws.com/${key}`;
+    return `${this.publicBaseUrl}/${key}`;
   }
 
   async deleteFile(urls: string[] | string) {

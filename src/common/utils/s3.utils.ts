@@ -21,10 +21,15 @@ export function buildS3Key(dir: string, originalname: string): string {
   return `${dir}/${safeName}-${unique}.${safeExtension}`;
 }
 
+export function trimTrailingSlashes(url: string): string {
+  return url.replace(/\/+$/, '');
+}
+
 /**
- * Extracts the S3 object key from a full S3 URL.
- * @param url The full S3 URL.
- * @returns The S3 object key (path after the bucket).
+ * Extracts the object key from a public image URL. Only the path is read, so
+ * the same key comes back whichever host serves the object.
+ * @param url The full public URL.
+ * @returns The object key (the URL path without its leading slash).
  */
 export function extractS3KeyFromUrl(url: string): string {
   const { pathname } = new URL(url);

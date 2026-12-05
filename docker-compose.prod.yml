@@ -1,0 +1,41 @@
+name: car-market
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
+services:
+  app:
+    image: wupiyaphon/car-market-backend:latest
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 8080
+      DATABASE_URL: ${DATABASE_URL:?}
+      SSL: ${SSL:-true}
+      JWT_SECRET: ${JWT_SECRET:?}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?}
+      AWS_REGION: ${AWS_REGION:?}
+      AWS_S3_BUCKET: ${AWS_S3_BUCKET:?}
+      # Empty means AWS S3; set both for S3-compatible storage such as R2
+      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-}
+      STORAGE_PUBLIC_URL: ${STORAGE_PUBLIC_URL:-}
+      # cloudflared is the only proxy hop in front of the app
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+    # No published port: the app is reachable only through the tunnel
+    expose:
+      - '8080'
+    logging: *logging
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?}
+    depends_on:
+      - app
+    logging: *logging

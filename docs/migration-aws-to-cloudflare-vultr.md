@@ -14,7 +14,7 @@ repo นี้เป็น public จึงไม่จดอีเมลขอ�
 | โดเมนของ API | `goodmarketrayong.com` ผ่าน Cloudflare proxy ไม่อยู่ในโค้ด อยู่ใน env ของ Vercel เท่านั้น | `NEXT_PUBLIC_API_BASE_URL`, `VITE_API_URL` |
 | Deploy | CI build image ขึ้น Docker Hub แล้ว GitHub Actions self-hosted runner บน EC2 ดึงมารัน | `.github/workflows/ci.yml`, `cd.yml` |
 | Database | PostgreSQL บน RDS ต่อแบบ SSL (`SSL=true`) | `src/config/ssl.ts`, `src/certs/rds-ca-bundle.pem` |
-| รูปภาพ | S3 region `ap-southeast-7` bucket `good-car-market-ap-southeast-7` และ `car-market-storage-bucket` | `src/common/aws-s3.service.ts` |
+| รูปภาพ | S3 region `ap-southeast-7` bucket `car-market-storage-bucket` (มี bucket เดียวในบัญชี) | `src/common/aws-s3.service.ts` |
 | เว็บลูกค้าและเว็บ admin | Vercel Hobby plan ซึ่งอนุญาตเฉพาะงานที่ไม่ใช่เชิงพาณิชย์ | รายการ CORS ใน `src/main.ts` |
 
 Config ของ nginx, certbot และ Security Group ไม่อยู่ใน repo มันอยู่บนเครื่อง EC2 และใน AWS console เท่านั้น
@@ -30,16 +30,17 @@ Config ของ nginx, certbot และ Security Group ไม่อยู่�
 | เว็บลูกค้า (Next.js 15) | Cloudflare Workers ผ่าน OpenNext (`@opennextjs/cloudflare`) |
 | เว็บ admin (React Router SPA) | Cloudflare Workers static assets ที่ `admin.goodcarmarket.com` |
 | DNS | Cloudflare ระหว่างที่เว็บยังอยู่ Vercel ให้ตั้ง record ที่ชี้ไป Vercel เป็น DNS only |
-| Deploy | self-hosted runner ตัวใหม่บนเครื่อง Vultr ใช้ workflow เดิม |
+| Deploy | self-hosted runner ตัวใหม่บนเครื่อง Vultr workflow เดิมแต่เปลี่ยนจาก `docker run` เป็น `docker compose` |
 
 ## เช็กก่อนเริ่ม
 
-- [ ] หน้า AWS Billing: มี Reserved Instance หรือ Savings Plan ค้างอยู่ไหม ถ้ามีจะต้องจ่ายจนครบสัญญา
-- [ ] ขนาด DB (`SELECT pg_size_pretty(pg_database_size(current_database()));`) และขนาดรวมของ S3 ทั้งสอง bucket
-- [ ] production ใช้ bucket ไหน ดูจาก secret `AWS_S3_BUCKET` และจาก URL ในตาราง
+- [x] หน้า AWS Billing: ไม่มี Reserved Instance หรือ Savings Plan ค้าง (เช็กเมื่อ 2026-12-05)
+- [x] ขนาด DB: RDS จัดสรร 20 GiB เหลือว่าง 18.39 GB จึงใช้ไม่เกินราว 3 GB รวมพื้นที่ระบบ ลงดิสก์ 25 GB ได้ Postgres 17.9 (เช็กเมื่อ 2026-12-05)
+- [x] ขนาด S3: `car-market-storage-bucket` 9.03 GB, 38,360 ไฟล์ โตราว 0.25 GB ใน 2 สัปดาห์ (เช็กเมื่อ 2026-12-05)
+- [x] production ใช้ bucket ไหน: `car-market-storage-bucket` ดูจาก URL รูปในหน้าแรกของเว็บจริงและจาก API ของยี่ห้อรถ (เช็กเมื่อ 2026-12-05)
 - [ ] แจ้งลูกค้าว่าเซิร์ฟเวอร์จะย้ายจากไทยไป Singapore และนัดช่วง downtime
 - [ ] ตอนกดสร้าง Managed Database: แผน $15 มีที่ Singapore ไหม รองรับ Postgres 17 ไหม และ backup กู้ย้อนได้ละเอียดแค่ไหน
-- [ ] จด config เดิมจาก EC2 เก็บไว้ก่อนปิดเครื่อง: `/etc/nginx/sites-available/*` และ `docker ps`
+- [ ] (ไม่บังคับ) จด config เดิมจาก EC2 เก็บไว้ก่อนปิดเครื่อง: `/etc/nginx/sites-available/*` และ `docker ps` ต้องใช้ SSH key ของเครื่อง ข้ามได้เพราะ container กำหนดไว้ใน `cd.yml` แล้ว และ Tunnel มาแทน nginx
 
 ## ช่วงที่ 0: บัญชีเจ้าของ infrastructure
 
@@ -72,8 +73,8 @@ Config ของ nginx, certbot และ Security Group ไม่อยู่�
 3. สร้าง Managed Database แล้วใส่ IP ของเครื่องแอปใน Trusted Sources เพียงรายการเดียว
 4. ดาวน์โหลด CA certificate ของ Managed Database แล้วต่อท้ายลงใน `src/certs/rds-ca-bundle.pem` ไฟล์เดียวมีได้หลาย cert image เดียวกันจึงต่อได้ทั้ง RDS และ Vultr และ deploy ก่อนวันสลับได้โดยของเดิมไม่พัง
 5. เตรียม `DATABASE_URL` ของ Vultr โดยตัด `?sslmode=...` ออก เพราะ `src/config/ssl.ts` จะ error ถ้า URL มี parameter นี้
-6. เพิ่ม `docker-compose.prod.yml` ใน repo มี 2 service: `app` และ `cloudflared`
-7. สร้าง Tunnel ในหน้า Cloudflare Zero Trust ผูกกับ hostname ทดสอบ เช่น `api-new.goodcarmarket.com`
+6. เพิ่ม `docker-compose.prod.yml` ใน repo มี 2 service: `app` และ `cloudflared` (เพิ่มแล้ว ตรวจด้วย `docker compose config` เท่านั้น ยังไม่ได้รันจริง) `app` ไม่เปิด port ออกนอกเครื่อง เข้าได้ทาง Tunnel เท่านั้น ค่า env มาจาก shell ที่สั่งรัน และต้องมี `TUNNEL_TOKEN` เพิ่ม
+7. สร้าง Tunnel ในหน้า Cloudflare Zero Trust ผูกกับ hostname ทดสอบ เช่น `api-new.goodcarmarket.com` ตั้ง service ของ Tunnel เป็น `http://app:8080` และเก็บ token เป็น secret `TUNNEL_TOKEN` ใน GitHub
 8. ซ้อมย้าย DB: `pg_dump` จาก RDS แล้ว restore ลง Managed Database จับเวลาไว้
 9. ทดสอบ API ผ่าน hostname ทดสอบ รวมถึง login และ rate limit (`TRUST_PROXY=1`)
 10. ซ้อมกู้ข้อมูลจาก backup ของ Managed Database หนึ่งครั้ง ให้รู้ขั้นตอนก่อนต้องใช้จริง
@@ -87,7 +88,7 @@ Config ของ nginx, certbot และ Security Group ไม่อยู่�
 3. `pg_dump` จาก RDS แล้ว restore ลง Managed Database
 4. ตั้ง secret `DATABASE_URL` ใหม่ใน GitHub และคง variable `SSL=true` ไว้
 5. ลงทะเบียน self-hosted runner บนเครื่องแอป และถอด runner ของ EC2 ออก
-6. รัน CD ให้ deploy ลงเครื่องใหม่
+6. แก้ `cd.yml` จาก `docker run` เป็น `docker compose -f docker-compose.prod.yml` (เพิ่ม checkout, ส่ง `TUNNEL_TOKEN`, รัน migration ด้วย `compose run --rm app yarn migration:run:prod` แล้ว `up -d`) จากนั้นรัน CD ให้ deploy ลงเครื่องใหม่ อย่า merge การแก้นี้ก่อนวันสลับ เพราะ CD ยัง deploy ลง EC2 อยู่
 7. ผูก hostname `api.goodcarmarket.com` เข้า Tunnel (hostname ใหม่ ไม่ได้ย้ายมาจาก EC2)
 8. แก้ env ใน Vercel ให้ชี้ `https://api.goodcarmarket.com`: `NEXT_PUBLIC_API_BASE_URL` ของเว็บลูกค้า และ `VITE_API_URL` ของเว็บ admin แล้ว redeploy ทั้งสองเว็บ CORS ไม่ต้องแก้
 9. ทดสอบจากเว็บจริง: ดูรายการรถ, ส่งฟอร์มประเมินราคา, login admin, อัปโหลดรูป (ตอนนี้ยังขึ้น S3)
@@ -126,7 +127,7 @@ Config ของ nginx, certbot และ Security Group ไม่อยู่�
 
 หลังผ่าน 1 สัปดาห์:
 
-- [ ] ลบ S3 bucket ทั้งสอง
+- [ ] ลบ S3 bucket
 - [ ] ลบ IAM user และ access key
 - [ ] ลบ secret `AWS_*` ใน GitHub
 - [ ] ดูบิล AWS เดือนถัดไปว่าเป็นศูนย์ แล้วปิดบัญชี
@@ -158,7 +159,7 @@ Config ของ nginx, certbot และ Security Group ไม่อยู่�
 - [ ] ลบ `*.vercel.app` ออกจากรายการ CORS ใน `src/main.ts`
 - [ ] ลบโปรเจกต์บน Vercel
 
-ขนาดอัปโหลด: Cloudflare แผนฟรีจำกัด request ที่ 100 MB และเริ่มมีผลตั้งแต่ช่วงที่ 2 เมื่อ API เข้า Tunnel หน้า admin ส่งรูปรถทั้งหมดใน `FormData` เดียว และ backend อนุญาต 30 รูป รูปละ 5 MB รวมได้ถึง 150 MB ทางทฤษฎี แต่หน้า admin บีบอัดรูปก่อนส่ง (`compressImages` ใน `car-create-edit-view.tsx`: ไม่เกิน 1920×1080 คุณภาพ 0.9) รถ 30 รูปจึงน่าจะรวมราว 10–30 MB ตัวเลขนี้เป็นค่าประมาณ ยังไม่ได้วัดจริง ให้ทดสอบหนึ่งครั้งตอนซ้อม: สร้างรถ 30 รูปจากไฟล์ต้นฉบับขนาดใหญ่ ถ้าไม่ผ่านให้ลด `MAX_CAR_IMAGES` หรือแยกอัปโหลดทีละรูป
+ขนาดอัปโหลด: Cloudflare แผนฟรีจำกัด request ที่ 100 MB ข้อจำกัดนี้มีผลอยู่แล้วตั้งแต่ก่อนย้าย เพราะ API เดิมวิ่งผ่าน Cloudflare proxy (เช็กเมื่อ 2026-12-05) การเข้า Tunnel จึงไม่เพิ่มข้อจำกัดใหม่ หน้า admin ส่งรูปรถทั้งหมดใน `FormData` เดียว และ backend อนุญาต 30 รูป รูปละ 5 MB รวมได้ถึง 150 MB ทางทฤษฎี แต่หน้า admin บีบอัดรูปก่อนส่ง (`compressImages` ใน `car-create-edit-view.tsx`: ไม่เกิน 1920×1080 คุณภาพ 0.9) รถ 30 รูปจึงน่าจะรวมราว 10–30 MB ตัวเลขนี้เป็นค่าประมาณ ยังไม่ได้วัดจริง ให้ทดสอบหนึ่งครั้งตอนซ้อม: สร้างรถ 30 รูปจากไฟล์ต้นฉบับขนาดใหญ่ ถ้าไม่ผ่านให้ลด `MAX_CAR_IMAGES` หรือแยกอัปโหลดทีละรูป
 
 ## ราคา (เช็กเมื่อ 2026-12-04)
 
@@ -173,7 +174,7 @@ Config ของ nginx, certbot และ Security Group ไม่อยู่�
 | Cloudflare DNS และ Tunnel | ฟรี | บล็อก Cloudflare และเว็บอื่น ยังไม่ได้เปิดหน้า pricing ทางการ |
 | Cloudflare Workers Paid สำหรับเว็บทั้งสอง | ขั้นต่ำ $5.00/เดือนต่อบัญชี รวม 10 ล้าน request และ CPU 30 ล้าน ms เกินจากนั้น $0.30/ล้าน request และ $0.02/ล้าน ms | developers.cloudflare.com/workers/platform/pricing |
 
-รวมค่าใช้จ่ายประจำ: **$26.00/เดือน** ถ้ารูปไม่เกิน 10 GB และเกินจากนั้น GB ละ $0.015 R2 ปัดขึ้นเป็นหน่วยเต็มเสมอ เช่น 10.1 GB คิดเป็น 11 GB
+รวมค่าใช้จ่ายประจำ: **$26.00/เดือน** ถ้ารูปไม่เกิน 10 GB และเกินจากนั้น GB ละ $0.015 R2 ปัดขึ้นเป็นหน่วยเต็มเสมอ เช่น 10.1 GB คิดเป็น 11 GB รูปตอนนี้มี 9.03 GB และโตราว 0.5 GB/เดือน จึงจะเกิน 10 GB ภายในไม่กี่เดือน ส่วนเกินคิดเป็นหลักไม่กี่เซนต์ต่อเดือน
 
 ตัวเลือกอื่น:
 

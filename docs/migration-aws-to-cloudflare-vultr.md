@@ -107,8 +107,8 @@ Config ของ nginx, certbot และ Security Group ไม่อยู่�
 
 ## ช่วงที่ 3: ย้ายรูปไป R2
 
-1. สร้าง R2 bucket และผูก custom domain `img.goodcarmarket.com`
-2. copy ไฟล์ด้วย `rclone sync` จาก S3 ไป R2 โดยคง key เดิมทุกตัว
+1. สร้าง R2 bucket และผูก custom domain `img.goodcarmarket.com` (ทำแล้วเมื่อ 2026-12-05: bucket `good-car-market-images`, location Automatic, Standard, โดเมนตอบผ่าน HTTPS แล้ว bucket ยังว่าง)
+2. copy ไฟล์ด้วย `rclone` จาก S3 ไป R2 โดยคง key เดิมทุกตัว (รอบแรกทำแล้วเมื่อ 2026-12-05 ด้วย `rclone copy --s3-no-check-bucket --checksum`: 38,548 ไฟล์ 9,078,076,446 bytes เท่ากันทั้งสองฝั่ง ใช้เวลา 32 นาที รูปในหน้าแรกของเว็บ 37 รูปเปิดผ่าน `img.goodcarmarket.com` ได้ตรงกับ S3) ร้านอัปโหลดรูปทุกวันทำการ จึงต้อง copy ซ้ำตามข้อ 6
 3. แก้โค้ด backend:
    - `src/common/aws-s3.service.ts`: เพิ่ม `endpoint` ของ R2, ใช้ region `auto` และสร้าง URL จาก env ใหม่ (เช่น `STORAGE_PUBLIC_URL`) แทน `amazonaws.com`
    - `src/common/constants/file.constants.ts`: แก้ `DEFAULT_CAR_IMAGE`
